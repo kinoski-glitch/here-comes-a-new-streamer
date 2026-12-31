@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="hub-token" content="{{HUB_TOKEN}}">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c0f18">
+<title>手元の画面 - 配信者現る！</title>
+<link rel="icon" href="/shared/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/panel/panel.css">
+<link rel="stylesheet" href="/panel/phone.css">
+<script type="module" src="/panel/phone.js"></script>
+</head>
+<body>
+<main class="phone">
+  <p class="down" id="down" role="alert" hidden>▲ このツールとの通信が切れています。下の表示は古いかもしれません。つなぎ直しています…</p>
+
+  <div class="controls">
+    <div class="status">
+      <span id="live" class="state-text off">—</span>
+      <span class="viewers" data-live id="viewers"></span>
+    </div>
+    <div class="onair" id="onair">
+      <button id="btnRecord" type="button" disabled>● 録画を始める</button>
+      <button id="btnStream" type="button" disabled>▶ 配信を始める</button>
+    </div>
+    <p class="notice" id="noRecording" hidden>▲ 配信中ですが、録画していません</p>
+
+    <div class="quick-grid">
+      <button class="toggle huge" id="btnMic" type="button" aria-pressed="false" disabled>
+        <span class="ico mic" aria-hidden="true"></span><span class="lbl">マイク</span><span class="val">—</span>
+      </button>
+      <button class="toggle huge" id="btnAfk" type="button" aria-pressed="false" disabled>
+        <span class="ico afk" aria-hidden="true"></span><span class="lbl">離席</span><span class="val">—</span>
+      </button>
+      <button class="toggle" id="btnSpoiler" type="button" aria-pressed="false" hidden>
+        <span class="ico spoiler" aria-hidden="true"></span><span class="lbl">ネタバレ隠し</span><span class="val">—</span>
+      </button>
+    </div>
+    <div class="sub-buttons">
+      <button class="small lag" id="btnLag" type="button">ラグい！</button>
+      <button class="small" data-live id="btnTts" type="button" aria-pressed="false">読み上げ —</button>
+      <button class="small" data-live id="btnTtsSkip" type="button">いまの文を飛ばす</button>
+      <a class="button small" data-live id="xLink" href="https://x.com/" target="_blank" rel="noopener noreferrer">X を開く</a>
+    </div>
+    <p class="hint xnote" data-live>X の視聴者数とコメントは、X の決まりでここに出せません。「X を開く」で見てください。</p>
+    <details class="sleep">
+      <summary>画面が消えるときは</summary>
+      <ul>
+        <li><strong>iPhone</strong>: 設定 → 画面表示と明るさ → 自動ロック →「なし」(低電力モードはオフに)</li>
+        <li><strong>Android</strong>: 設定 → ディスプレイ → 画面消灯 → いちばん長い時間(名前は機種でちがいます)</li>
+      </ul>
+      <p>使い終わったら、元に戻してください。電池が減るので、充電しながらがおすすめです。</p>
+    </details>
+  </div>
+
+  <section class="chat" data-live aria-label="チャット">
+    <h2 id="chatTitle">Twitch のチャット</h2>
+    <ul class="chatlist" id="chatList" aria-live="off"></ul>
+    <p class="muted empty" id="chatEmpty">まだチャットはありません</p>
+    <div class="newer"><button class="small" id="btnNewer" type="button" hidden>▼ 新しいチャット</button></div>
+    <form class="chat-send" id="chatForm" autocomplete="off" hidden>
+      <input id="chatText" maxlength="500" placeholder="Twitch のチャットに書く" aria-label="Twitch のチャットに書く" enterkeyhint="send">
+      <button type="submit" class="primary" id="btnChatSend">送る</button>
+    </form>
+    <p class="hint chat-login" id="chatLogin" hidden>チャットを打つには、もう一度 Twitch にログインしてください。<a href="/panel/#links/twitch">「ログイン・連携」→「Twitch」を開く</a></p>
+    <div id="ytChat" hidden>
+      <p class="hint warn-text" id="ytNote" hidden></p>
+      <p class="hint" id="ytLogin" hidden>YouTube にログインすると、YouTube のチャットと視聴者数もここに出ます。<a href="/panel/#links/youtube">「ログイン・連携」→「YouTube」を開く</a></p>
+      <a class="button small" id="ytChatLink" data-open="watch" href="https://www.youtube.com/livestreaming" target="_blank" rel="noopener noreferrer">YouTube のチャットを開く</a>
+    </div>
+  </section>
+</main>
+<dialog id="confirmDialog">
+  <form method="dialog">
+    <p id="confirmText"></p>
+    <div class="dialog-buttons">
+      <button value="cancel" type="submit" id="confirmNo">キャンセル</button>
+      <button value="ok" type="submit" class="primary" id="confirmOk">はい</button>
+    </div>
+  </form>
+</dialog>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

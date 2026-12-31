@@ -1,0 +1,31 @@
+{
+  "name": "パズル・謎解き",
+  "type": "talk",
+  "categories": [
+    "Tetris Effect",
+    "Puyo Puyo Tetris 2",
+    "Portal 2",
+    "Baba Is You"
+  ],
+  "horizontal": {
+    "parts": {
+      "title": [40, 950, 620, 90],
+      "note": [680, 950, 600, 90]
+    },
+    "look": {
+      "note": {
+        "text": "ヒント OK・答えは言わないで"
+      }
+    }
+  },
+  "vertical": {
+    "parts": {
+      "note": [540, 980, 516, 78]
+    },
+    "look": {
+      "note": {
+        "text": "ヒント OK・答えは言わないで"
+      }
+    }
+  }
+}

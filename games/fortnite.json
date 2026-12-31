@@ -1,0 +1,10 @@
+{
+  "name": "フォートナイト",
+  "category": "Fortnite",
+  "exe": [
+    "FortniteClient-Win64-Shipping.exe"
+  ],
+  "genre": "fps",
+  "by": "配信者現る！",
+  "checked": null
+}

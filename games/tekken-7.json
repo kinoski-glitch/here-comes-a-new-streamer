@@ -1,0 +1,12 @@
+{
+  "name": "鉄拳7",
+  "category": "TEKKEN 7",
+  "exe": [
+    "TEKKEN 7.exe",
+    "TekkenGame-Win64-Shipping.exe"
+  ],
+  "genre": "fighting",
+  "by": "配信者現る！",
+  "checked": "2026-12-27",
+  "note": "TekkenGame-Win64-Shipping.exe は未確認"
+}

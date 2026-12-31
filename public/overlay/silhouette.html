@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>シルエット</title>
+<link rel="stylesheet" href="silhouette.css">
+<script type="module" src="silhouette.js"></script>
+</head>
+<body>
+<!-- 自作の絵。顔もアバターも出さない人のために、顔の所に置く「絵なし」の印 -->
+<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMax meet" role="img" aria-label="配信者のシルエット(NO IMAGE)">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d6bb0"/><stop offset="1" stop-color="#2a3160"/></linearGradient>
+  </defs>
+  <g id="waves" fill="none" stroke="#6ee7ff" stroke-width="7" stroke-linecap="round">
+    <path d="M92 120 q-26 44 0 88"/><path d="M62 98 q-42 66 0 132"/>
+    <path d="M308 120 q26 44 0 88"/><path d="M338 98 q42 66 0 132"/>
+  </g>
+  <g id="person">
+    <path d="M52 400 C56 306 128 272 200 272 S344 306 348 400 Z" fill="url(#body)"/>
+    <ellipse cx="200" cy="164" rx="76" ry="88" fill="url(#body)"/>
+    <path d="M112 170 C108 62 292 62 288 170" fill="none" stroke="#c8d2ff" stroke-width="14" stroke-linecap="round"/>
+    <rect x="98" y="146" width="28" height="60" rx="13" fill="#c8d2ff"/><rect x="274" y="146" width="28" height="60" rx="13" fill="#c8d2ff"/>
+    <path d="M284 204 C276 236 252 240 228 238" fill="none" stroke="#c8d2ff" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="226" cy="238" r="8" fill="#6ee7ff"/>
+    <text x="200" y="362" text-anchor="middle" textLength="208" lengthAdjust="spacingAndGlyphs">NO IMAGE</text>
+  </g>
+</svg>
+</body>
+</html>

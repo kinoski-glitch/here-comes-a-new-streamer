@@ -1,0 +1,11 @@
+{
+  "name": "GGST",
+  "category": "GUILTY GEAR -STRIVE-",
+  "exe": [
+    "GGST-Win64-Shipping.exe",
+    "GGST.exe"
+  ],
+  "genre": "fighting",
+  "by": "配信者現る！",
+  "checked": null
+}

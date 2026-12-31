@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="hub-token" content="{{HUB_TOKEN}}">
+<title>配信の画面(閉じないでください。最小化は大丈夫です)</title>
+<link rel="icon" href="/shared/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/studio/studio.css">
+<script type="module" src="/studio/studio.js"></script>
+</head>
+<body>
+<div id="canvas">
+  <iframe id="back" title="下地" src="/overlay/stage.html?layer=back" scrolling="no"></iframe>
+  <div id="gameBox"><video id="game" muted autoplay playsinline></video></div>
+  <canvas id="face" hidden></canvas>
+  <iframe id="silhouette" title="シルエット" src="/overlay/silhouette.html" scrolling="no" hidden></iframe>
+  <iframe id="front" title="部品" src="/overlay/stage.html?layer=front" scrolling="no"></iframe>
+  <iframe id="afk" title="離席中" src="/overlay/stage.html?scene=afk" scrolling="no"></iframe>
+</div>
+<div id="setup">
+  <div class="box">
+    <h1 id="setupTitle">準備しています…</h1>
+    <p id="setupText">このまま、少しお待ちください。</p>
+    <div class="buttons">
+      <button id="btnPick" type="button" hidden>映す画面を選ぶ</button>
+      <button id="btnNoGame" type="button" hidden>ゲームなしで始める(雑談など)</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

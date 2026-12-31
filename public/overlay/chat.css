@@ -1,0 +1,100 @@
+body { width: 100vw; height: 100vh; }
+
+.chat-box {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--chat-size, 26px);
+}
+
+.chat-label {
+  flex: none;
+  align-self: flex-start;
+  margin: 0 0 6px 4px;
+  font-size: 0.62em;
+  font-weight: 700;
+  color: var(--ink-dim);
+  letter-spacing: 0.08em;
+}
+
+.chat-list {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 36px);
+}
+
+.msg {
+  background: linear-gradient(135deg, rgba(28, 33, 52, 0.88), rgba(12, 14, 24, 0.84));
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 6px 12px 8px;
+  line-height: 1.38;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+  animation: pop 260ms cubic-bezier(.2, 1.4, .5, 1) both;
+  overflow-wrap: anywhere;
+}
+.msg.twitch { border-left-color: var(--twitch); }
+.msg.youtube { border-left-color: var(--youtube); }
+.msg.leaving { animation: fade 600ms ease forwards; }
+
+.msg .head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72em;
+  margin-bottom: 1px;
+  min-width: 0;
+}
+.msg .name {
+  font-weight: 700;
+  color: #dfe6ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0,0,0,.6);
+}
+.msg .role {
+  font-size: 0.78em;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(255,255,255,.35);
+  color: #fff;
+  white-space: nowrap;
+}
+.msg .body { font-weight: 500; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.msg .emote { height: 1.3em; vertical-align: -0.3em; margin: 0 1px; }
+
+@keyframes pop {
+  from { opacity: 0; transform: translateY(14px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  to { opacity: 0; transform: translateX(-20px); }
+}
+
+/* 没入型: 下地を消して、ゲームの上でも読めるように文字をふちどる */
+.clear .msg {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  padding: 2px 8px;
+}
+.clear .msg, .clear .chat-label {
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 5px #000, 0 0 10px rgba(0, 0, 0, 0.8);
+}
+.clear .msg .name, .clear .msg .body { text-shadow: inherit; }
+.clear .msg .role { background: rgba(0, 0, 0, 0.45); text-shadow: none; }
+/* 見出しを、いちばん上のチャットのすぐ上に付ける */
+.clear .chat-box { justify-content: flex-end; }
+.clear .chat-list { flex: 0 1 auto; }
+.clear .chat-label { transition: opacity 600ms; }
+.clear .chat-box:not(:has(.msg)) .chat-label { opacity: 0; }

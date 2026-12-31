@@ -1,0 +1,48 @@
+body { width: 100vw; height: 100vh; }
+.clock {
+  position: absolute;
+  inset: 4px;
+  padding: 10px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+}
+.clock::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 5px;
+  background: linear-gradient(var(--accent), var(--accent-2));
+}
+.date { font-size: 19px; font-weight: 700; color: var(--ink-dim); letter-spacing: 0.04em; }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.time {
+  font-family: var(--num);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px rgba(90, 215, 255, 0.35);
+}
+.time .sec { font-size: 0.55em; color: var(--ink-dim); margin-left: 2px; }
+.uptime {
+  font-family: var(--num);
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.uptime .lbl {
+  font-family: var(--font);
+  font-size: 13px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(255, 80, 80, 0.85);
+  letter-spacing: 0.1em;
+}
+.uptime .lbl::before { content: "● "; }

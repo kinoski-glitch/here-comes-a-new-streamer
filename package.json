@@ -1,0 +1,19 @@
+{
+  "name": "here-comes-a-new-streamer",
+  "version": "0.9.0",
+  "private": true,
+  "description": "配信者現る！ — ゲーム配信をすぐ始められる操作パネル。かんたん配信・OBS・Streamlabs に対応",
+  "type": "module",
+  "author": "kinoski",
+  "license": "MIT",
+  "homepage": "https://github.com/kinoski-glitch/here-comes-a-new-streamer",
+  "engines": {
+    "node": ">=22.4"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "demo": "node src/main.js --demo",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "devDependencies": {}
+}

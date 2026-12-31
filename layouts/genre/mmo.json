@@ -1,0 +1,31 @@
+{
+  "name": "オンライン RPG",
+  "type": "framed",
+  "categories": [
+    "FINAL FANTASY XIV ONLINE",
+    "World of Warcraft",
+    "Lost Ark",
+    "Black Desert"
+  ],
+  "horizontal": {
+    "game": [20, 20, 1568, 882],
+    "avatar": [1612, 700, 288, 360],
+    "heart": [1408, 966, 176, 66],
+    "frames": [
+      [16, 922, 1576, 142],
+      [1608, 16, 296, 1048]
+    ],
+    "parts": {
+      "clock": [28, 942, 408, 100],
+      "title": [452, 952, 680, 80],
+      "viewers": [1148, 952, 244, 68],
+      "chat": [1616, 28, 280, 660],
+      "alerts": [20, 20, 1568, 882]
+    },
+    "afk": {
+      "parts": {
+        "chat": [1616, 28, 280, 1024]
+      }
+    }
+  }
+}

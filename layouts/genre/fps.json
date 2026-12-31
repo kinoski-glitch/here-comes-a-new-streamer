@@ -1,0 +1,19 @@
+{
+  "name": "FPS・TPS",
+  "type": "immersive",
+  "categories": [
+    "Call of Duty: Warzone",
+    "Splatoon 3"
+  ],
+  "horizontal": {
+    "avatar": [1640, 420, 280, 280],
+    "look": {
+      "chat": {
+        "size": 22
+      }
+    },
+    "parts": {
+      "chat": [20, 360, 380, 400]
+    }
+  }
+}

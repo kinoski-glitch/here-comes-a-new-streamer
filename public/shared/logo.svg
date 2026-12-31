@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 光る「！」。下の点は、配信中の赤いランプ。installer/icon.mjs と同じ形 -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#263470"/><stop offset=".85" stop-color="#090c1a"/></linearGradient>
+    <linearGradient id="stem" x1=".7" y1="0" x2=".4" y2="1"><stop offset=".15" stop-color="#fff"/><stop offset="1" stop-color="#54d0ff"/></linearGradient>
+    <linearGradient id="dot" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff7480"/><stop offset="1" stop-color="#ff3e5c"/></linearGradient>
+    <radialGradient id="g1"><stop stop-color="#46beff" stop-opacity=".6"/><stop offset="1" stop-color="#46beff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g2"><stop stop-color="#ff5082" stop-opacity=".7"/><stop offset="1" stop-color="#ff5082" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="3" y="3" width="506" height="506" rx="120" fill="url(#bg)" stroke="#8caaff" stroke-opacity=".35" stroke-width="6"/>
+  <ellipse cx="275" cy="200" rx="125" ry="180" fill="url(#g1)"/>
+  <circle cx="242" cy="402" r="110" fill="url(#g2)"/>
+  <path d="M234.4 103.9A55.3 55.3 0 1 1 343.7 121.6L292 300.6A33.8 33.8 0 0 1 225.2 289.8Z" fill="url(#stem)"/>
+  <g fill="none" stroke="#ff7a96" stroke-width="15" stroke-linecap="round">
+    <path d="M171 351.500A87 87 0 0 0 171 452.500M313 351.500A87 87 0 0 1 313 452.500"/>
+    <path d="M136 326A130.500 130.500 0 0 0 136 478M348 326A130.500 130.500 0 0 1 348 478" opacity=".55"/>
+  </g>
+  <circle cx="242" cy="402" r="43" fill="url(#dot)"/>
+</svg>

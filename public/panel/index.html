@@ -1,0 +1,1328 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="hub-token" content="{{HUB_TOKEN}}">
+<meta name="color-scheme" content="dark">
+<title>配信者現る！</title>
+<link rel="icon" href="/shared/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/device.css">
+<link rel="stylesheet" href="/panel/panel.css">
+<script type="module" src="/panel/panel.js"></script>
+</head>
+<body>
+<header class="top">
+  <button type="button" id="btnMenu" class="menu-button" aria-expanded="false" aria-controls="menu"><span aria-hidden="true">≡</span> <span id="menuHere">メニュー</span></button>
+  <div class="brand">
+    <img class="logo" src="/shared/logo.svg" alt="" width="30" height="30">
+    <span class="name">配信者現る！</span>
+    <span id="liveBadge" class="live-badge" hidden><span class="dot" aria-hidden="true"></span>配信中 <span id="liveTime">0:00</span></span>
+  </div>
+  <button type="button" id="sceneBadge" class="scene-badge" hidden></button>
+  <ul class="chips" id="chips" aria-label="つながり"></ul>
+</header>
+
+<div class="shell">
+<nav class="menu" id="menu" aria-label="画面の切り替え">
+  <div class="menu-find" role="search"><input type="search" id="menuFind" autocomplete="off" spellcheck="false" aria-label="設定をさがす" placeholder="さがす(例: アバター)"></div>
+  <div id="menuFound" aria-live="polite" hidden></div>
+  <div id="menuList"></div>
+  <p class="menu-foot"><a href="/panel/privacy.html" target="_blank" rel="noopener">個人情報とデータの扱い</a><br><span id="appVersion"></span></p>
+</nav>
+<main>
+<nav class="page-tabs" id="pageTabs" aria-label="この項目の画面" hidden></nav>
+<!-- ================= ホーム ================= -->
+<section class="tab" id="tab-home" hidden>
+  <div class="hero" id="homeHero" data-page="main" data-time="night">
+    <p class="hero-tag"><img src="/shared/logo.svg" alt="" width="22" height="22"> つぎの一歩</p>
+    <h1 id="homeTitle"></h1>
+    <p id="homeText"></p>
+    <div class="wrap-buttons" id="homeButtons"></div>
+  </div>
+  <div class="grid home-grid">
+    <div class="card home-road" data-page="main" data-nofold>
+      <h2>これまでの歩み</h2>
+      <ol class="road" id="homeSteps"></ol>
+      <ul class="counts" id="homeCounts"></ul>
+      <p class="hint" data-use="record" hidden>配信もしてみたくなったら、<a href="#guide/main">はじめの案内</a>で「配信する」に選び直せます。</p>
+    </div>
+    <div class="card" id="homeLast" data-page="main" data-nofold hidden>
+      <h2>前回の配信</h2>
+      <div id="homeLastText"></div>
+      <button type="button" id="btnHomeReview">ふりかえる</button>
+    </div>
+    <div class="card home-links" data-page="main" data-nofold>
+      <h2>つながり</h2>
+      <ul class="tiles" id="homeLinks"></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 配信 ================= -->
+<section class="tab" id="tab-live">
+  <div class="card launch flow" id="launchCard" data-page="launch">
+    <h2>まとめて起動</h2>
+    <p><span id="launchState" class="state-text off">まだ押していません</span></p>
+    <p class="tip hint">配信に使うソフトを、前のソフトの用意ができたのを確かめながら順番に起動します。もう起動しているソフトは、そのまま使います。</p>
+    <button class="primary" id="btnLaunch" type="button">まとめて起動</button>
+    <ol class="steps" id="launchSteps" aria-live="polite"></ol>
+    <details class="part" name="launch">
+      <summary>起動の設定</summary>
+      <label class="check"><input type="checkbox" data-set="launch.voicevox"> VOICEVOX(読み上げの声)を起動する(「読み上げ」で VOICEVOX を選んでいるとき)</label>
+      <label class="field"><span>VOICEVOX を動かす場所</span>
+        <select data-set="launch.voicevoxGpu" data-type="boolean">
+          <option value="true">GPU(声が早く出る)</option>
+          <option value="false">CPU(声が1秒ほど遅れる)</option>
+        </select>
+      </label>
+      <p class="tip hint">GPU(グラフィックボード)はビデオメモリを約 0.3 GB 使います。ゲームがカクつくときは、CPU にして比べてみてください。変えたあとに「まとめて起動」を押すと切りかわります。</p>
+      <label class="field"><span>アバターのソフト</span>
+        <select data-set="launch.avatar">
+          <option value="vseeface">VSeeFace</option>
+          <option value="vts">VTube Studio(Live2D)</option>
+          <option value="silhouette">使わない(NO IMAGE のシルエットを出す)</option>
+          <option value="none">VSeeFace(自分で起動する)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" data-set="launch.streamlabs"> 配信ソフト(<span data-software-name>Streamlabs</span>)を起動する</label>
+    </details>
+    <details class="part" name="launch">
+        <summary>ソフトの場所(見つからないときだけ変える)</summary>
+        <label class="field"><span>VOICEVOX のエンジン(run.exe。空なら自動で探します)</span><input autocomplete="off" data-set="launch.voicevoxPath" placeholder="自動で探す"></label>
+        <label class="field"><span>VSeeFace</span><input autocomplete="off" data-set="launch.vseefacePath"></label>
+        <label class="field"><span>VTube Studio</span><input autocomplete="off" data-set="launch.vtsPath"></label>
+        <label class="field"><span>Streamlabs</span><input autocomplete="off" data-set="launch.streamlabsPath"></label>
+        <label class="field"><span>OBS(obs64.exe。空なら自動で探します)</span><input autocomplete="off" data-set="launch.obsPath" placeholder="自動で探す"></label>
+    </details>
+  </div>
+  <div class="grid live-grid">
+    <div class="card studio" data-page="main" data-software="studio" hidden>
+      <h2 data-record="かんたん録画">かんたん配信</h2>
+      <figure class="studio-view" id="stView" hidden>
+        <canvas id="stPreview" role="img" width="640" height="360"></canvas>
+        <figcaption class="hint" data-record="いま録画に映る画面(軽くするため、本物より粗く、少しカクつきます。音は出ません)">いま配信に映る画面(軽くするため、本物より粗く、少しカクつきます。音は出ません)</figcaption>
+      </figure>
+      <label class="field inline" id="stLayoutField" hidden><span>画面の並び</span><select id="stLayout"></select></label>
+      <ol class="studio-steps">
+        <li id="stStep1">
+          <p><strong data-record="ゲームを起動してから、録画の画面を開く">ゲームを起動してから、配信の画面を開く</strong></p>
+          <div class="wrap-buttons">
+            <button class="primary" id="btnStudioOpen" type="button">配信の画面を開く</button>
+            <button id="btnStudioPick" class="small" type="button">映す窓を自分で選ぶ</button>
+          </div>
+          <ul class="toggle-list" id="stWindows" hidden></ul>
+          <p class="hint" id="stReady" role="status"></p>
+        </li>
+        <li id="stStep2">
+          <p><strong>音を確かめる</strong></p>
+          <div class="meters">
+            <label for="stMicLevel">マイク</label><meter id="stMicLevel" min="0" max="1" high="0.97" optimum="0.6"></meter><span id="stMicText"></span>
+            <label for="stGameLevel">ゲーム</label><meter id="stGameLevel" min="0" max="1" high="0.97" optimum="0.6"></meter><span id="stGameText"></span>
+          </div>
+        </li>
+        <li id="stStep3">
+          <p><strong>始める</strong></p>
+          <div class="wrap-buttons">
+            <button class="primary" id="btnStudioStream" type="button" aria-pressed="false" disabled>配信を始める</button>
+            <button id="btnStudioRecord" type="button" aria-pressed="false" disabled>録画だけ始める</button>
+          </div>
+          <ul class="state-list" id="stOuts"></ul>
+          <p class="hint" id="stFile" role="status"></p>
+          <p class="btn-row"><button type="button" class="small" id="btnStudioFolder" hidden>録画の入っているフォルダを開く</button> <button type="button" class="small" id="btnStudioPost" hidden>YouTube に投稿する</button></p>
+        </li>
+      </ol>
+      <p class="tip hint" data-record="画質・マイク・カメラ・録画の場所は「録画の設定」で変えられます。">送り先・画質・マイク・カメラは「配信ソフト・送り先」で変えられます。</p>
+    </div>
+
+    <div class="card golive" data-page="main">
+      <h2 data-record="ゲームと録画のようす">配信</h2>
+      <label class="field" data-use="stream">
+        <span>配信タイトル(各サイトの決まりで前後に文字が付きます)</span>
+        <input autocomplete="off" id="streamTitle" data-set="stream.title" maxlength="120" placeholder="ランクマッチ">
+      </label>
+      <div class="game-row">
+        <span class="muted">ゲーム:</span> <strong id="gameName">—</strong>
+        <button class="small" id="btnDetectGame" type="button">調べ直す</button>
+      </div>
+      <dl class="titles" id="titlePreview" data-use="stream" aria-live="polite"></dl>
+      <p class="tip hint" data-software="streamlabs" data-use="stream">Streamlabs の「ライブ配信を開始する」の画面に、このタイトルを貼りつけてください。</p>
+      <p class="tip hint" data-software="obs" data-use="stream" hidden>Twitch の配信タイトルに、このタイトルを貼りつけてください(OBS の「ドック」→「配信情報」か、Twitch の画面で変えられます)。</p>
+      <p class="tip hint" data-software="studio" data-use="stream" hidden>「配信を始める」を押すと、このタイトルとゲーム名を Twitch に自動で入れます(Twitch にログインしているとき)。</p>
+      <h3>今の状態</h3>
+      <p data-use="stream"><span id="streamState" class="state-text off"></span></p>
+      <p><span id="recState" class="state-text off"></span></p>
+      <p data-use="stream" class="viewer-line" id="viewersNow"></p>
+      <p class="hint warn-text" id="noRecording" role="alert" hidden>配信していますが、録画していません。<span data-software-name>Streamlabs</span> で録画を始めてください。録画がないと、配信後の分析ができません。</p>
+      <p class="hint" data-software="streamlabs obs" data-use="record" hidden>録画の開始と終了は <span data-software-name>Streamlabs</span> の画面でします。終わると、このツールが自動で気づいて、録画の場所を覚えます。</p>
+      <p class="tip hint" data-software="streamlabs obs" data-use="stream">配信の開始と終了は <span data-software-name>Streamlabs</span> の画面でします。始まると、このツールが自動で気づいて記録を始めます。</p>
+    </div>
+
+    <div class="card quick" data-page="main" data-first>
+      <h2>すぐ使うボタン</h2>
+      <div class="quick-grid">
+        <button class="toggle huge" id="btnMic" type="button" aria-pressed="false">
+          <span class="ico mic" aria-hidden="true"></span><span class="lbl">マイク</span><span class="val">—</span>
+        </button>
+        <button class="toggle huge" id="btnAfk" type="button" aria-pressed="false">
+          <span class="ico afk" aria-hidden="true"></span><span class="lbl">離席</span><span class="val">—</span>
+        </button>
+        <button class="toggle" id="btnSpoiler" type="button" aria-pressed="false" disabled>
+          <span class="ico spoiler" aria-hidden="true"></span><span class="lbl">ネタバレ隠し</span><span class="val">—</span>
+        </button>
+        <button class="toggle" id="btnTts" data-use="stream" type="button" aria-pressed="false">
+          <span class="ico tts" aria-hidden="true"></span><span class="lbl">読み上げ</span><span class="val">—</span>
+        </button>
+        <button class="toggle" id="btnTtsSkip" data-use="stream" type="button">
+          <span class="ico skip" aria-hidden="true"></span><span class="lbl">読み上げ</span><span class="val">いまの文を飛ばす</span>
+        </button>
+      </div>
+      <label class="field inline">
+        <span>離席の目安</span>
+        <select id="afkMinutes" data-set="afk.minutes" data-type="number">
+          <option value="0">決めない</option>
+          <option value="3">3分</option>
+          <option value="5">5分</option>
+          <option value="10">10分</option>
+          <option value="15">15分</option>
+          <option value="30">30分</option>
+        </select>
+      </label>
+      <div data-software="streamlabs obs">
+        <h3>通話の相手の声</h3>
+        <ul class="calls" id="callToggles"></ul>
+        <p class="hint" data-record="相手の声を録画に入れるときは、相手にも伝えて了解をもらってください。">相手の声を配信に載せるときは、相手にも伝えて了解をもらってください。</p>
+      </div>
+      <h3>シーン</h3>
+      <div class="seg" id="sceneButtons"></div>
+    </div>
+
+    <div class="card mr flow" data-page="mr">
+      <h2>MR(マスターレート)</h2>
+      <div class="mr-row">
+        <div class="mr-now"><span class="muted">いま</span> <strong id="mrNow">—</strong> <span id="mrDelta" class="delta"></span></div>
+        <div class="wl" id="mrScores"></div>
+      </div>
+      <label class="check"><input type="checkbox" data-set="mr.auto"> SF6 の画面から自動で読む</label>
+      <p class="hint" id="mrReader" role="status"></p>
+      <p class="tip hint">まちがえたときは、下のボタンで直せます。1試合ずつの記録は <a href="#review/matches">ふりかえり</a> にあります。</p>
+      <div class="mr-buttons">
+        <button type="button" class="win" data-mr="win">勝ち +1</button>
+        <button type="button" class="lose" data-mr="lose">負け +1</button>
+        <button type="button" class="small" data-mr="undo-win">勝ちを1つ戻す</button>
+        <button type="button" class="small" data-mr="undo-lose">負けを1つ戻す</button>
+      </div>
+      <details>
+        <summary>ランクマッチ以外の勝敗を直す</summary>
+        <label class="field inline"><span>直す種類</span><select id="mrKind"><option value="casual">カジュアル</option><option value="hub">バトルハブ</option><option value="other">ほか(カスタムルームなど)</option></select></label>
+        <div class="mr-buttons">
+          <button type="button" class="win" data-mr-other="*-win">勝ち +1</button>
+          <button type="button" class="lose" data-mr-other="*-lose">負け +1</button>
+          <button type="button" class="small" data-mr-other="undo-*-win">勝ちを1つ戻す</button>
+          <button type="button" class="small" data-mr-other="undo-*-lose">負けを1つ戻す</button>
+        </div>
+      </details>
+      <form class="mr-set" id="mrSetForm">
+        <label class="field inline"><span>MR を入れる</span><input id="mrInput" type="number" min="0" max="9999" inputmode="numeric"></label>
+        <button type="submit">反映</button>
+        <button type="button" class="small" data-mr="reset">今の MR から数え直す</button>
+      </form>
+      <label class="field inline"><span>使用キャラ(自動で入ります)</span><input autocomplete="off" data-set="mr.character" maxlength="20" placeholder="リュウ"></label>
+      <label class="check"><input type="checkbox" data-set="mr.visible"> 画面に出す</label>
+      <label class="field inline"><span>撮り方</span><select data-set="mr.capture"><option value="window">ゲームの窓だけ(ふつうはこちら)</option><option value="screen">モニター全体(窓でうまくいかないとき)</option></select></label>
+    </div>
+
+    <div class="card chatcard" data-page="main" data-use="stream">
+      <h2>チャット</h2>
+      <ul class="chatlist" id="chatList" aria-live="off"></ul>
+      <form class="chat-send" id="chatForm" autocomplete="off" hidden>
+        <input id="chatText" maxlength="500" placeholder="Twitch のチャットに書く" aria-label="Twitch のチャットに書く" enterkeyhint="send">
+        <button type="submit" class="primary" id="btnChatSend">送る</button>
+      </form>
+      <p class="hint chat-login" id="chatLogin" hidden>チャットを打つには、もう一度 Twitch にログインしてください。<a href="#links/twitch">「ログイン・連携」→「Twitch」を開く</a></p>
+      <div id="ytChat" hidden>
+        <p class="hint warn-text" id="ytNote" hidden></p>
+        <p class="hint" id="ytLogin" hidden>YouTube にログインすると、YouTube のチャットと視聴者数もここに出ます。<a href="#links/youtube">「ログイン・連携」→「YouTube」を開く</a></p>
+        <a class="button small" id="ytChatLink" data-open="chat" href="https://www.youtube.com/livestreaming" target="_blank" rel="noopener noreferrer">YouTube のチャットを開く</a>
+      </div>
+    </div>
+
+    <div class="card alerttest" data-page="alerts">
+      <h2>アラートのお試し</h2>
+      <p class="tip hint">押すと、配信画面にお試しのアラートが出ます(読み上げがオンなら読み上げます)。</p>
+      <div class="wrap-buttons" id="alertTests"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 配信ソフト ================= -->
+<section class="tab" id="tab-software" hidden>
+  <div class="grid">
+    <div class="card" data-page="main">
+      <h2 data-record="録画に使うソフト">使う配信ソフト</h2>
+      <label class="check"><input type="radio" name="software" value="studio" data-set="broadcast.software"> <span data-record="かんたん録画(ほかのソフトはいりません)">かんたん配信(ほかのソフトはいりません)</span></label>
+      <label class="check"><input type="radio" name="software" value="streamlabs" data-set="broadcast.software"> Streamlabs</label>
+      <label class="check"><input type="radio" name="software" value="obs" data-set="broadcast.software"> OBS</label>
+      <p><span id="swState" class="state-text"></span></p>
+      <p class="tip hint" id="swHow"></p>
+      <p class="hint warn-text" data-software="obs" data-use="stream" hidden>▲ OBS だけでは、横画面(Twitch)と縦画面(X)を同時に配信できません。両方に出したいときは Streamlabs を使ってください。</p>
+    </div>
+
+    <div class="card" data-page="main" data-software="studio" data-use="stream" hidden>
+      <h2>送り先</h2>
+      <label class="check"><input type="checkbox" data-set="studio.toTwitch"> Twitch(「ログイン・連携」でログインしていれば、鍵はいりません)</label>
+      <p class="out-state" data-out="twitch" role="status" hidden></p>
+      <details class="part">
+        <summary>Twitch の鍵を自分で入れるとき</summary>
+        <div class="secret-row" data-secret="twitchStreamKey">
+          <label class="field"><span>Twitch のストリームキー</span><input type="password" autocomplete="new-password"></label>
+          <button type="button">保存</button>
+          <span class="secret-state"></span>
+        </div>
+      </details>
+      <label class="check"><input type="checkbox" data-set="studio.toYoutube"> YouTube(鍵を貼るだけ)</label>
+      <p class="out-state" data-out="youtube" role="status" hidden></p>
+      <details class="part">
+        <summary>YouTube の鍵を入れる</summary>
+        <p><a href="https://www.youtube.com/livestreaming" target="_blank" rel="noopener noreferrer">YouTube のライブ配信の画面を開く</a>と、「ストリームキー」とコピーのボタンがあります。</p>
+        <div class="secret-row" data-secret="youtubeStreamKey">
+          <label class="field"><span>YouTube のストリームキー</span><input type="password" autocomplete="new-password"></label>
+          <button type="button">保存</button>
+          <span class="secret-state"></span>
+        </div>
+        <p class="hint">題名と「だれに見せるか」は、YouTube の画面で決めます。はじめは「限定公開」で試すと安心です。はじめて使うときは、YouTube の準備に最大24時間かかることがあります。</p>
+        <p class="hint">チャットと視聴者数も出したいときは、<a href="#links/youtube">「ログイン・連携」→「YouTube」</a>でログインします(なくても配信はできます)。</p>
+      </details>
+      <label class="check"><input type="checkbox" data-set="studio.toSecond"> もう1つの送り先(X など)</label>
+      <p class="out-state" data-out="second" role="status" hidden></p>
+      <details class="part">
+        <summary>もう1つの送り先の設定</summary>
+        <label class="field"><span>名前</span><input autocomplete="off" data-set="studio.secondName" maxlength="20"></label>
+        <label class="field"><span>住所(rtmp:// か rtmps:// で始まるもの)</span><input autocomplete="off" data-set="studio.secondUrl" placeholder="rtmps://…"></label>
+        <div class="secret-row" data-secret="secondStreamKey">
+          <label class="field"><span>ストリームキー</span><input type="password" autocomplete="new-password"></label>
+          <button type="button">保存</button>
+          <span class="secret-state"></span>
+        </div>
+        <p class="tip hint">住所と鍵は、配信するサイトの「ライブ配信の設定」に出ています。鍵は、ほかの人に見せないでください。</p>
+      </details>
+      <p class="hint warn-text">▲ 送り先を増やすと、そのぶん回線を使います(2か所なら2倍)。どこにも、同じ横画面が出ます。</p>
+    </div>
+
+    <div class="card" data-page="main" data-software="studio" hidden>
+      <h2>画質と録画</h2>
+      <label class="field"><span>画質</span><select data-set="studio.quality">
+        <option value="1080p60">きれい(1080p・60コマ)</option>
+        <option value="720p60">ふつう(720p・60コマ)</option>
+        <option value="720p30">軽い(720p・30コマ)</option>
+      </select></label>
+      <p class="tip hint">映像がカクカクするときや、ゲームが重いときは、下の画質にしてください。</p>
+      <label class="check" data-use="stream"><input type="checkbox" data-set="studio.record"> 配信と一緒に録画する</label>
+      <label class="field" data-use="record" hidden><span>録画に映すもの</span><select data-set="studio.recordView">
+        <option value="game">ゲームだけを、画面いっぱいに</option>
+        <option value="parts">配信のように、時計や枠も重ねる(並びは「画面の見た目」で直せます)</option>
+      </select></label>
+      <label class="field"><span>録画の場所(空なら「ビデオ」の中の「配信者現る」)</span><input autocomplete="off" data-set="studio.recordDir" placeholder="自動"></label>
+    </div>
+
+    <div class="card" data-page="face" data-software="studio" hidden>
+      <h2>アバター・カメラ</h2>
+      <label class="field"><span>顔の所に映すもの</span><select data-set="studio.face">
+        <option value="none" data-record="なし">なし(チャットを広げます)</option>
+        <option value="camera">カメラ・アバター</option>
+        <option value="silhouette">NO IMAGE のシルエット(声に合わせて動きます)</option>
+      </select></label>
+      <div data-face="camera">
+      <label class="field"><span>カメラ</span><select data-studio-devices="cameras" data-set="studio.camera"></select></label>
+      <p class="hint" id="stCamera" role="status"></p>
+      <label class="field"><span>透明にする背景の色</span><select data-set="studio.cameraKey">
+        <option value="none">なし(そのまま映す)</option>
+        <option value="auto">自動(まわりの1色を消す。VSeeFace はこれ)</option>
+        <option value="green">緑</option>
+        <option value="blue">青</option>
+      </select></label>
+      </div>
+    </div>
+    <div class="card" data-page="face" data-software="studio" hidden>
+      <h2>アバターを出すには(VSeeFace・VTube Studio)</h2>
+      <ol class="how">
+        <li>アバターのソフトを起動し、そのソフトの設定で<b>「仮想カメラ」</b>を入れてオンにします。背景の色は、そのままでかまいません。</li>
+        <li>ここの「顔の所に映すもの」で<b>「カメラ・アバター」</b>を選びます。</li>
+        <li data-record="録画の画面を開き、はじめての1回だけ、左上に出る「許可」を押します。">配信の画面を開き、はじめての1回だけ、左上に出る「許可」を押します。</li>
+        <li>「カメラ」の一覧から、仮想カメラを選びます。「透明にする背景の色」は<b>「自動」</b>にします。</li>
+      </ol>
+      <p class="hint">VSeeFace には、背景の色を選ぶ設定がありません。「自動」できれいに消えないときは、<a href="/studio/green.png" download="green.png">緑の画像</a>を保存して、VSeeFace の「背景画像を読み込む」で選び、ここを「緑」にします。</p>
+      <p class="hint">このツールと一緒に起動したいときは、<a href="#live/launch">「まとめて起動」</a>の「起動の設定」でアバターのソフトを選びます。</p>
+    </div>
+    <div class="card" data-page="face" data-software="streamlabs obs">
+      <h2>アバター</h2>
+      <label class="field"><span>アバターのソフト</span>
+        <select data-set="launch.avatar">
+          <option value="vseeface">VSeeFace</option>
+          <option value="vts">VTube Studio(Live2D)</option>
+          <option value="silhouette">使わない(NO IMAGE のシルエットを出す)</option>
+          <option value="none">VSeeFace(自分で起動する)</option>
+        </select>
+      </label>
+      <p class="hint">選んだら、<a href="#software/main">「配信ソフト・送り先」</a>の「配信の画面を作る」で、アバターの入ったシーンを作ります。もう作ってあるときは、「位置を合わせ直す」を押します。</p>
+      <p class="hint">Web カメラは、<span data-software-name>Streamlabs</span> の「ソースを追加」で「映像キャプチャデバイス」を足します。</p>
+    </div>
+    <div class="card" data-page="sound" data-software="studio" hidden>
+      <h2>マイクとゲームの音</h2>
+      <label class="field"><span>マイク</span><select data-studio-devices="mics" data-set="studio.micDevice"></select></label>
+      <label class="field inline"><span>マイクの大きさ</span><input type="range" min="0" max="2" step="0.05" data-set="studio.micVolume"><output data-show="studio.micVolume"></output></label>
+      <label class="check"><input type="checkbox" data-set="studio.micClean"> 雑音をへらし、声の大きさをそろえる</label>
+      <label class="field inline"><span>ゲームの音の大きさ</span><input type="range" min="0" max="1.5" step="0.05" data-set="studio.gameVolume"><output data-show="studio.gameVolume"></output></label>
+      <p class="hint" data-record="マイクの名前は、録画の画面を開くと出ます。">マイクの名前は、配信の画面を開くと出ます。</p>
+      <p class="tip hint" data-record="ボイスチャットの相手の声は、録画に入りません(ゲームの音だけを取っているため)。">ボイスチャットの相手の声は、配信に入りません(ゲームの音だけを取っているため)。</p>
+    </div>
+
+    <div class="card" data-page="sound" data-software="streamlabs obs">
+      <h2>マイク</h2>
+      <p>使うマイクは、<a href="#software/main">「配信ソフト・送り先」</a>の「シーンとマイク」で選びます。音の大きさは、<span data-software-name>Streamlabs</span> の画面で直します。</p>
+    </div>
+
+    <div class="card" data-page="main" data-software="obs" hidden>
+      <h2>OBS のはじめの準備</h2>
+      <p>OBS の「ツール」→「WebSocket サーバー設定」で「WebSocket サーバーを有効にする」をオンにし、「接続情報を表示」に出るパスワードを、ここに入れます。</p>
+      <div class="secret-row" data-secret="obsPassword">
+        <label class="field"><span>サーバーパスワード</span><input type="password" autocomplete="new-password"></label>
+        <button type="button">保存</button>
+        <span class="secret-state"></span>
+      </div>
+      <details class="part">
+        <summary>サーバーポートを変えているとき</summary>
+        <label class="field"><span>サーバーポート(ふつうは 4455)</span><input type="number" min="1" max="65535" step="1" data-set="obs.port"></label>
+      </details>
+    </div>
+
+    <div class="card" data-page="main" data-software="streamlabs obs">
+      <h2>シーンとマイク</h2>
+      <div data-software="streamlabs">
+        <label class="field"><span>いつものシーン(離席から戻る先)</span><select data-names="scenes" data-set="streamlabs.sceneMain"></select></label>
+        <label class="field"><span>離席中のシーン</span><select data-names="scenes" data-set="streamlabs.sceneAfk"></select></label>
+        <label class="field"><span>マイク</span><select data-names="audio" data-set="streamlabs.micSource" data-empty="自動で選ぶ"></select></label>
+      </div>
+      <div data-software="obs" hidden>
+        <label class="field"><span>いつものシーン(離席から戻る先)</span><select data-names="scenes" data-set="obs.sceneMain"></select></label>
+        <label class="field"><span>離席中のシーン</span><select data-names="scenes" data-set="obs.sceneAfk"></select></label>
+        <label class="field"><span>マイク</span><select data-names="audio" data-set="obs.micSource" data-empty="自動で選ぶ"></select></label>
+      </div>
+      <p class="muted" id="swMicNow"></p>
+      <p class="tip hint">離席から戻るときは、離席の前に出していたシーンに戻ります。わからないときだけ「いつものシーン」を使います。</p>
+    </div>
+
+    <div class="card" data-page="main" data-software="streamlabs obs">
+      <h2 data-record="録画の画面">配信の画面</h2>
+      <p data-software="streamlabs">Streamlabs に「<span data-base>配信者現る</span>」と「<span data-base>配信者現る</span> 離席中」というシーンを作ります。横画面(Twitch)と縦画面(X)の両方です。</p>
+      <p data-software="obs" hidden>OBS に「<span data-base>配信者現る</span>」と「<span data-base>配信者現る</span> 離席中」というシーンを作ります。横画面だけです。今開いているシーンコレクションに足します。</p>
+      <p class="tip hint">今あるシーンは変えません(どちらかがもうあれば、ないほうだけを作ります)。作る前に、今のシーンを自動で写しておきます。<span data-software="streamlabs">アバターのソフトを起動してから押すと、位置がぴったり合います。</span></p>
+      <label class="field inline"><span>アバターのソフト</span>
+        <select data-set="launch.avatar">
+          <option value="vseeface">VSeeFace</option>
+          <option value="vts">VTube Studio(Live2D)</option>
+          <option value="silhouette">使わない(NO IMAGE のシルエットを出す)</option>
+          <option value="none">VSeeFace(自分で起動する)</option>
+        </select>
+      </label>
+      <div class="wrap-buttons">
+        <button class="primary" id="btnBuildScene" data-record="録画の画面を作る" type="button">配信の画面を作る</button>
+        <button id="btnFitScene" type="button">位置を合わせ直す</button>
+      </div>
+      <p class="hint" id="sceneResult" role="status"></p>
+    </div>
+
+    <div class="card" data-page="main" data-software="streamlabs obs">
+      <h2>ゲームごとの画面(試し用)</h2>
+      <p>「<span data-base>配信者現る</span> 試し」というシーンを1つ足します。「画面の見た目」→「レイアウト」の並びが、遊んでいるゲームに合わせて出ます。</p>
+      <p class="tip hint">今あるシーンは変えません。もうあるときは、中の並びだけを今のレイアウトに合わせ直します。やめるときは、配信ソフトでこのシーンを消してください。</p>
+      <div class="wrap-buttons">
+        <button id="btnTrialScene" type="button">試し用のシーンを作る・合わせ直す</button>
+      </div>
+      <p class="hint" id="trialResult" role="status"></p>
+    </div>
+
+    <div class="card" data-page="main" data-software="streamlabs obs" data-use="stream">
+      <h2>録画を忘れないために</h2>
+      <p class="tip hint" data-software="streamlabs">Streamlabs の「設定」→「全般」にある「ストリーミング時に自動的に録画」をオンにしておくと、録画を忘れません。</p>
+      <p class="tip hint" data-software="obs" hidden>OBS の「設定」→「一般」にある「配信時に自動的に録画」をオンにしておくと、録画を忘れません。</p>
+      <p class="tip hint">録画は、配信後の分析に使います。配信中に録画していないときは、「配信中の操作」の画面でお知らせします。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= オーバーレイ ================= -->
+<section class="tab" id="tab-overlay" hidden>
+  <div class="grid">
+    <div class="card wide" data-page="preview">
+      <h2>見本</h2>
+      <div class="preview-bar">
+        <select id="previewSelect" aria-label="見本に出すオーバーレイ"></select>
+        <button type="button" id="btnPreviewReload" class="small">読み込み直す</button>
+      </div>
+      <div class="preview-box" id="previewBox"><iframe id="previewFrame" title="オーバーレイの見本" loading="lazy"></iframe></div>
+    </div>
+
+    <div class="card wide" data-page="layout" id="layoutCard">
+      <h2>レイアウト</h2>
+      <p class="hint" data-software="studio" hidden>ここで直した並びは、かんたん配信の画面に出ます。</p>
+      <p class="hint" data-software="streamlabs obs">ここで直した並びは、<span data-software-name>Streamlabs</span> の「<span data-base>配信者現る</span> 試し」のシーン(「配信ソフト・送り先」の画面で作れます)に出ます。</p>
+      <p class="tip hint">見本の部品をつかんで動かし、右下の角で大きさを変えます。端や真ん中には吸いつきます(Alt を押しているあいだは吸いつきません)。矢印キーでも動かせます(Shift で10ずつ)。</p>
+      <p class="tip hint">ゲームを選ぶとそのゲームだけ、ジャンルを選ぶとそのジャンルのゲーム全部、型を選ぶとその型のジャンル全部が変わります。ゲームやジャンルで別に場所を決めてある部品は、上のほうを直しても変わりません。</p>
+      <div class="layout-top">
+        <label class="field"><span>直すもの</span><select id="layoutTarget"></select></label>
+        <label class="field" id="layoutUpField"><span id="layoutUpName">ジャンル</span><select id="layoutUp"></select></label>
+        <div class="seg" role="group" aria-label="画面の向き"><button type="button" class="small" data-layout-display="horizontal">横</button><button type="button" class="small" data-layout-display="vertical">縦</button></div>
+        <div class="seg" role="group" aria-label="場面"><button type="button" class="small" data-layout-scene="play">ふだん</button><button type="button" class="small" data-layout-scene="afk">離席中</button></div>
+      </div>
+      <div class="layout-edit">
+        <div>
+        <div id="layoutView">
+          <div class="layout-box" id="layoutBox">
+            <iframe id="layoutFrame" title="レイアウトの見本" tabindex="-1"></iframe>
+            <div id="layoutHandles" tabindex="0" role="application" aria-label="選んだ部品を矢印キーで動かす"></div>
+            <div id="layoutGuideX" class="layout-guide x" hidden></div>
+            <div id="layoutGuideY" class="layout-guide y" hidden></div>
+          </div>
+        </div>
+          <p id="layoutState" role="status"></p>
+          <div class="btn-row">
+            <button type="button" id="btnLayoutSave" class="primary">保存</button>
+            <button type="button" id="btnLayoutUndo">元に戻す</button>
+            <button type="button" id="btnLayoutRedo">やり直す</button>
+            <button type="button" id="btnLayoutReset">はじめの並びに戻す</button>
+          </div>
+        </div>
+        <div class="layout-side">
+          <ul id="layoutList" class="layout-list" aria-label="部品"></ul>
+          <button type="button" id="btnLayoutFrame" class="small">枠を足す</button>
+          <h3>選んでいるもの: <span id="layoutPicked"></span></h3>
+          <div class="layout-nums">
+            <label><span>左</span><input type="number" id="layoutX"></label>
+            <label><span>上</span><input type="number" id="layoutY"></label>
+            <label><span>幅</span><input type="number" id="layoutW"></label>
+            <label><span>高さ</span><input type="number" id="layoutH"></label>
+          </div>
+          <div class="layout-nudge">
+            <button type="button" class="small" data-nudge="-1,0" aria-label="左へ">◀</button>
+            <button type="button" class="small" data-nudge="0,-1" aria-label="上へ">▲</button>
+            <button type="button" class="small" data-nudge="0,1" aria-label="下へ">▼</button>
+            <button type="button" class="small" data-nudge="1,0" aria-label="右へ">▶</button>
+            <button type="button" id="btnLayoutHome" class="small">はじめの場所</button>
+          </div>
+          <label class="check"><input type="checkbox" id="layoutKeep"> 形を保って大きさを変える</label>
+          <div id="layoutLook"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card wide" data-page="urls">
+      <h2>オーバーレイの URL</h2>
+      <p class="tip hint">配信ソフトの「ブラウザソース」(OBS では「ブラウザ」)に、この URL と大きさを入れて使います。</p>
+      <table class="urls" id="overlayUrls"></table>
+    </div>
+
+    <div class="card" data-page="look">
+      <h2>チャット</h2>
+      <label class="field inline"><span>文字の大きさ</span><input type="number" min="12" max="60" data-set="chat.fontSize"></label>
+      <label class="field inline"><span>出しておく数</span><input type="number" min="1" max="50" data-set="chat.maxMessages"></label>
+      <label class="field inline"><span>消えるまでの秒数(0 = 消さない)</span><input type="number" min="0" max="600" data-set="chat.fadeSec"></label>
+      <label class="check"><input type="checkbox" data-set="chat.showPlatform"> どのサイトのコメントかを出す(両方を出すとき)</label>
+      <label class="field"><span>配信に出すサイト(チャット・視聴者数・アラート・読み上げ)</span><select data-set="chat.from"><option value="auto">おまかせ(送り先に合わせる)</option><option value="twitch">Twitch だけ</option><option value="youtube">YouTube だけ</option><option value="both">両方をまとめて出す</option></select></label>
+      <p class="hint">このパネルとスマホには、いつも両方が出ます。<strong>▲ Twitch に配信するときは「両方」にしないでください。</strong>ほかのサイトのチャットを Twitch の配信にまとめて出すのは、Twitch の決まりにふれるおそれがあります。</p>
+    </div>
+
+    <div class="card" data-page="look">
+      <h2>時計</h2>
+      <label class="check"><input type="checkbox" data-set="clock.showDate"> 日付</label>
+      <label class="check"><input type="checkbox" data-set="clock.showSeconds"> 秒</label>
+      <label class="check"><input type="checkbox" data-set="clock.showUptime"> 配信している時間</label>
+    </div>
+
+    <div class="card" data-page="look">
+      <h2>離席画面</h2>
+      <label class="field"><span>大きな文字</span><input autocomplete="off" data-set="afk.message" maxlength="40"></label>
+      <label class="field"><span>小さな文字</span><input autocomplete="off" data-set="afk.sub" maxlength="80"></label>
+      <label class="check"><input type="checkbox" data-set="afk.muteMic"> 離席中はマイクを切る</label>
+      <label class="check"><input type="checkbox" data-set="afk.muteCalls"> 離席中は通話の声を切る</label>
+    </div>
+
+    <div class="card wide" data-page="alerts">
+      <h2>アラート</h2>
+      <label class="check"><input type="checkbox" data-set="alerts.sound"> 音を鳴らす</label>
+      <label class="field inline"><span>音の大きさ</span><input type="range" min="0" max="1" step="0.05" data-set="alerts.volume"><output data-show="alerts.volume"></output></label>
+      <label class="field inline"><span>出している秒数</span><input type="number" min="2" max="30" data-set="alerts.durationSec"></label>
+      <div id="alertTypes" class="alert-types"></div>
+      <p class="tip hint">文の中の {user} は名前、{amount} は金額やビッツ、{count} は人数や数、{months} は月数、{reward} はチャンネルポイントの名前に置きかわります。</p>
+    </div>
+
+    <div class="card wide" data-page="controller">
+      <h2>コントローラーの入力表示</h2>
+      <details class="part" name="pad">
+      <summary>形と表示</summary>
+      <div class="row3">
+        <label class="field"><span>コントローラーの形</span>
+          <select data-set="controller.layout"><option value="leverless">レバーレス(ボタンで方向)</option><option value="arcade">アケコン(レバー)</option><option value="pad">パッド</option></select>
+        </label>
+        <label class="field"><span>操作タイプ</span>
+          <select data-set="controller.scheme"><option value="classic">クラシック</option><option value="modern">モダン</option></select>
+        </label>
+        <label class="field"><span>履歴の数</span><input type="number" min="4" max="30" data-set="controller.historyLength"></label>
+      </div>
+      <label class="check"><input type="checkbox" data-set="controller.history"> 入力の履歴を出す</label>
+      <label class="field inline"><span>スティックの遊び</span><input type="range" min="0.1" max="0.9" step="0.05" data-set="controller.deadzone"><output data-show="controller.deadzone"></output></label>
+      </details>
+      <details class="part" name="pad" open>
+      <summary>ボタンの設定</summary>
+      <p class="tip hint">絵のボタンは、手もとのコントローラーのボタンの位置です。<strong>ゲームのボタン設定と同じ技</strong>を、それぞれの位置で選んでください(絵のボタンを押すと、その行へ移ります)。形と操作タイプの組ごとに覚えます。Switch のコントローラーは、同じ位置でも文字がちがいます(左が Y、上が X、右が A、下が B)。表の「左」「上」などの位置で選んでください。</p>
+      <p class="tip hint">コントローラーのボタンを押すと、絵と下の表が光ります。<strong>ちがう位置が光るとき</strong>や、方向が動かないときだけ、その行の「押して合わせる」を押してから、手もとのボタンを押してください。</p>
+      <div class="pad-view">
+      <div class="pad-art">
+      <p class="pad-state" id="padState">コントローラーが見つかりません</p>
+      <div class="device-scroll"><div class="device" id="padDevice"></div></div>
+      </div>
+      <div>
+      <table class="mapping" id="mappingTable"></table>
+      <p><button type="button" id="btnMapReset" class="small">この形のボタンの設定を、はじめに戻す</button></p>
+      </div>
+      </div>
+      </details>
+    </div>
+
+  </div>
+</section>
+
+<!-- ================= 読み上げ ================= -->
+<section class="tab" id="tab-tts" hidden>
+  <div class="grid">
+    <div class="card flow" data-page="voice">
+      <h2>声</h2>
+      <label class="check"><input type="radio" name="voice" value="windows" data-set="tts.engine"> Windows に入っている声(何も入れなくてよい)</label>
+      <label class="check"><input type="radio" name="voice" value="voicevox" data-set="tts.engine"> VOICEVOX(キャラクターの声。VOICEVOX を入れた人だけ)</label>
+      <p class="tip hint" data-voice="voicevox">VOICEVOX が動いているあいだ、チャットを読み上げます。「まとめて起動」でも一緒に起動します。配信には「VOICEVOX:キャラクター名」の表記が必要なので、配信画面に自動で小さく出します。</p>
+      <p class="tip hint" data-voice="windows">Windows の声を配信で使うときの決まりは、Microsoft の説明では確かめられていません。気になる人は VOICEVOX を使ってください。</p>
+      <p><span id="ttsEngine" class="state-text"></span> <button type="button" id="btnVoicevox" hidden>VOICEVOX を起動する</button></p>
+      <label class="field" data-voice="voicevox"><span>キャラクター</span><select id="ttsSpeaker"></select></label>
+      <label class="field" data-voice="windows"><span>話す人</span><select id="ttsWindows"></select></label>
+      <p><button type="button" id="btnLoadSpeakers" class="small">声の一覧を読み込む</button></p>
+      <label class="field inline"><span>話す速さ</span><input type="range" min="0.5" max="2" step="0.05" data-set="tts.speed"><output data-show="tts.speed"></output></label>
+      <label class="field inline" data-voice="voicevox"><span>声の高さ</span><input type="range" min="-0.15" max="0.15" step="0.01" data-set="tts.pitch"><output data-show="tts.pitch"></output></label>
+      <label class="field inline" data-voice="voicevox"><span>抑揚</span><input type="range" min="0" max="2" step="0.05" data-set="tts.intonation"><output data-show="tts.intonation"></output></label>
+      <label class="field inline"><span>音量</span><input type="range" min="0" max="2" step="0.05" data-set="tts.volume"><output data-show="tts.volume"></output></label>
+      <label class="check"><input type="checkbox" id="ttsLocal"> このパネルでも音を鳴らす(試すとき用。配信ソフトの音と二重になります)</label>
+      <form id="ttsTestForm" class="inline-form">
+        <input id="ttsTestText" maxlength="200" placeholder="試しに読ませる文" aria-label="試しに読ませる文">
+        <button type="submit">読ませる</button>
+      </form>
+      <details data-voice="voicevox">
+        <summary>VOICEVOX の場所(ふつうは変えない)</summary>
+        <input autocomplete="off" aria-label="VOICEVOX の場所" data-set="tts.engineUrl" placeholder="http://127.0.0.1:50021">
+      </details>
+    </div>
+
+    <div class="card flow" data-page="rules">
+      <h2>読み方</h2>
+      <label class="check"><input type="checkbox" data-set="tts.platforms.twitch"> Twitch のチャットを読む</label>
+      <label class="check"><input type="checkbox" data-set="tts.platforms.youtube"> YouTube のチャットを読む</label>
+      <p class="tip hint">読み上げは配信にも乗るので、「画面の見た目」→「チャット・時計・離席」の「配信に出すサイト」で選んだサイトだけを読みます。</p>
+      <label class="check"><input type="checkbox" data-set="tts.readName"> 名前も読む</label>
+      <label class="field inline"><span>名前のあとに付ける言葉</span><input autocomplete="off" data-set="tts.nameSuffix" maxlength="10"></label>
+      <label class="check"><input type="checkbox" data-set="tts.readAlerts"> アラート(フォローなど)も読む</label>
+      <label class="field inline"><span>長い文はここで切る(文字)</span><input type="number" min="10" max="300" data-set="tts.maxLength"></label>
+      <label class="field inline"><span>たまってよい数</span><input type="number" min="1" max="50" data-set="tts.maxQueue"></label>
+      <label class="field inline"><span>この記号で始まる文は読まない</span><input autocomplete="off" data-set="tts.skipPrefix" maxlength="5"></label>
+      <label class="field"><span>読まない人(1行に1人)</span><textarea rows="3" data-set="tts.ignoreUsers" data-type="lines"></textarea></label>
+      <label class="field"><span>入っていたら読まない言葉(1行に1つ)</span><textarea rows="3" data-set="tts.ngWords" data-type="lines"></textarea></label>
+    </div>
+
+    <div class="card" data-page="dict">
+      <h2>読み方の辞書</h2>
+      <p class="tip hint">左の言葉を、右の読み方で読みます。</p>
+      <table class="dict" id="dictTable"></table>
+      <p><button type="button" id="btnDictAdd" class="small">行を足す</button> <button type="button" id="btnDictSave">辞書を保存</button></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ふりかえり ================= -->
+<section class="tab" id="tab-review" hidden>
+  <div class="grid">
+    <div class="card wide review-bar" data-page="*">
+      <div class="review-head">
+        <h2 id="reviewTitle">今日のふりかえり</h2>
+        <label class="field inline"><span>日</span><select id="reviewDay" aria-label="ふりかえる日"></select></label>
+      </div>
+      <p class="tip hint">SF6 の画面から読んだランクマッチの記録です(お金はかかりません)。MR の動かない試合(カスタムルームなど)は、ここには入りません。1日は朝5時で区切ります。</p>
+      <p id="reviewEmpty" class="muted" hidden>この日の試合の記録は、まだありません。このツールを開いたままランクマッチをすると、ここに残ります。</p>
+    </div>
+    <div class="stats wide-row" id="reviewStats" data-page="main"></div>
+
+    <div class="card" id="reviewShare" data-page="main">
+      <h2>MR の動き</h2>
+      <canvas id="mrChart" width="1200" height="675" class="card-canvas" role="img" aria-label="MR の動きのグラフ"></canvas>
+      <p><button type="button" class="small" id="btnChartCopy">画像をコピー</button> <button type="button" class="small" id="btnChartSave">画像を保存</button></p>
+    </div>
+
+    <div class="card" id="reviewPostCard" data-page="main">
+      <h2>X に投稿</h2>
+      <label class="field"><span>投稿する文</span><textarea id="reviewPost" rows="7" maxlength="1000"></textarea></label>
+      <p class="counter" id="reviewCounter" aria-live="polite"></p>
+      <p><button type="button" class="primary" id="btnReviewX">画像をコピーして X を開く</button></p>
+      <p class="tip hint" id="reviewHow">X の投稿画面が、この文を入れた形で開きます。そこで貼りつけ(Ctrl + V)をすると、グラフの画像が付きます。投稿のボタンは自分で押します。料金はかかりません。</p>
+    </div>
+
+    <div class="card wide" id="reviewScenes" data-page="scenes">
+      <h2>負けた場面</h2>
+      <p class="tip hint">録画から、体力が大きく減った所と KO を探し、そのラウンド全体の動画と一緒に並べます(お金はかかりません)。「理由を聞く」を押した場面だけを AI に送ります(有料。送る前に料金を出します)。</p>
+      <p class="hint" id="sceneKeyHint" hidden>▲ 理由を聞くには、<a href="#links/ai">「分析の AI」</a>で AI の API キー(Gemini なら有料枠)を入れてください。動画を見るだけなら要りません。</p>
+      <div class="scene-status" id="sceneStatus">
+        <p class="now" aria-live="polite"></p>
+        <progress max="1" value="0" hidden></progress>
+        <p class="last hint" hidden></p>
+      </div>
+      <p id="sceneEmpty" class="muted" hidden>この日の場面は、まだありません。</p>
+      <div id="sceneRuns"></div>
+      <details id="sceneFindBox" class="part" name="run">
+        <summary>録画を選んで探す</summary>
+        <label class="field"><span>録画</span><select id="sceneRecording"></select></label>
+        <p><button type="button" id="btnSceneFind">場面を探す</button> <button type="button" id="btnSceneCancel" hidden>やめる</button></p>
+        <p class="hint">20分の録画で8〜9分かかります。PC に負担がかかるので、対戦していないときに押してください。</p>
+        <label class="check"><input type="checkbox" data-set="coach.auto"> 録画が終わったら自動で探す(SF6 を閉じてから始めます)</label>
+      </details>
+    </div>
+
+    <div class="card wide" id="reviewLoad" data-page="load">
+      <h2>PC と回線</h2>
+      <p class="tip hint">ゲーム・配信・録画のあいだ、PC の重さと回線の様子を2秒ごとに記録します。ラグかったとき、PC が重かったのか、回線がゆれていたのかを見られます。記録はこの PC の中だけに置きます。</p>
+      <p id="loadNow"></p>
+      <div class="driver-errors" id="driverErrors" hidden>
+        <p><strong>▲ グラフィックボードのドライバーがエラーを出しました</strong>: <span id="driverTimes"></span></p>
+        <p class="hint">Windows の記録から読んだ時刻です。画面が止まったり、急に重くなったりすることがあります。出たあとは PC を再起動してください。何度も出るときは、ドライバーを新しくしてみてください。</p>
+      </div>
+      <details class="part" name="load" open>
+      <summary>「ラグい！」を押した時刻</summary>
+      <p class="tip hint">ラグいと感じたら押してください。スマホの「手元の画面」でも押せます。対戦中は手が離せないので、試合のあとでかまいません。押す前の2分間の、PC の重さと回線の様子を出します。「ふだん」は、この日の同じ状態(ゲーム + 配信など)のときの平均です。</p>
+      <p><button type="button" id="btnLag">ラグい！</button></p>
+      <ul class="lag-list" id="lagList"></ul>
+      <p id="lagEmpty" class="muted">この日は、まだ押していません。</p>
+      </details>
+      <details class="part" name="load">
+      <summary>回線の速さ</summary>
+      <p class="hint">5〜15秒かかり、最大で160MB ほど通信します(お金はかかりません)。対戦していないときに押してください。</p>
+      <p><button type="button" id="btnSpeed">回線の速さを測る</button></p>
+      <div class="table-scroll"><table class="load-table" id="speedTable" hidden></table></div>
+      <p class="tip hint">下りは受け取る速さ、上りは送る速さです。配信は上りを使い、「きれい(1080p・60コマ)」で約 6 Mbps です。その2倍くらいあると安心です。ping は返事が返るまでの時間で、小さいほど速い回線です。「混んでいるとき」の ping が大きくのびる回線では、配信しながらの対戦がラグくなりやすくなります。測る相手は Cloudflare という会社の測定用のサーバーです。</p>
+      </details>
+      <p id="loadEmpty" class="muted" hidden>この日の記録は、まだありません。</p>
+      <div id="loadBody" hidden>
+        <details class="part" name="load" id="loadCompare">
+          <summary>何をしているときに重いか</summary>
+          <div class="table-scroll"><table class="load-table" id="loadTable"></table></div>
+          <p class="tip hint">ゲーム中の平均です。( )の中は、95%以上だった時間の割合で、ここが大きいほど余裕がありません。エンコーダーは、配信や録画の映像を変換する部分です。</p>
+        </details>
+        <details class="part" name="load">
+        <summary>時刻ごとのグラフ</summary>
+        <div id="loadRuns" class="solo"></div>
+        <p class="tip hint">太い線は平均、うすい帯はそのあいだのいちばん高い値です。一瞬だけの重さは写らないことがあります。回線は、返事がなかったときに「×」を付けます。対戦相手とのあいだの通信は、ここではわかりません(ゲームの中の表示を見てください)。同じ時刻に重くても、それだけではラグの原因とは決まりません。</p>
+        </details>
+      </div>
+      <label class="check"><input type="checkbox" data-set="load.record"> PC の重さを記録する</label>
+      <label class="check"><input type="checkbox" data-set="load.net"> 回線の様子も記録する(1秒に1回、家のルーターと Cloudflare に、中身のない小さな合図を送ります)</label>
+    </div>
+
+    <div class="card" id="reviewOpponents" data-page="matches">
+      <h2>相手キャラ別</h2>
+      <table id="reviewOpp"></table>
+    </div>
+
+    <div class="card review-log" id="reviewLog" data-page="matches" data-first>
+      <h2>対戦の一覧</h2>
+      <p class="tip hint">まちがっている試合は「直す」で直せます。ここで直しても、配信画面の勝敗の数は変わりません。</p>
+      <div class="table-scroll"><table class="matches" id="reviewMatches"></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 分析・投稿 ================= -->
+<section class="tab" id="tab-analysis" hidden>
+  <div class="grid">
+    <div class="card" data-page="main">
+      <h2>録画を分析する</h2>
+      <p class="tip hint">対戦の録画を、このツールが1試合ずつに分けてから、AI(<span data-ai-name>Google の Gemini</span>)に見せて、課題と良かった点をまとめます。勝敗・相手・MR は、AI ではなくこのツールが録画から読みます。</p>
+      <p class="hint">送るのは、対戦しているところだけです。名前は黒くぬり、音は入れません。</p>
+      <p id="analysisReady" class="state-text"></p>
+      <label class="field"><span>録画</span><select id="recordingSelect"></select></label>
+      <p><button type="button" id="btnRecRefresh" class="small">一覧を読み直す</button></p>
+      <p id="estimateOut" class="muted"></p>
+      <p class="btn-row"><button type="button" class="paid" data-paid="ai" id="btnAnalyze"><span class="paid-tag">¥ 有料</span><span class="label">分析を始める</span></button> <button type="button" id="btnReadOnly">試合を読むだけ</button> <button type="button" id="btnAnalyzeCancel" hidden>やめる</button></p>
+      <div class="progress" id="analysisProgress" hidden>
+        <progress max="1" value="0"></progress>
+        <span class="msg"></span>
+      </div>
+    </div>
+
+    <div class="card settings tall" data-page="main">
+      <h2>分析の設定</h2>
+      <label class="field"><span>AI に見せる試合</span>
+        <select data-set="analysis.scope">
+          <option value="all">全部の試合</option>
+          <option value="lost">負けた試合だけ(安い)</option>
+        </select>
+      </label>
+      <label class="field"><span>細かさ</span>
+        <select data-set="analysis.detail">
+          <option value="standard">ふつう</option>
+          <option value="high">細かい(枚数が増えて、高くなる)</option>
+        </select>
+      </label>
+      <label class="field" data-ai="gemini"><span>AI のモデル</span><select data-set="analysis.model"></select></label>
+      <label class="field" data-ai="claude" hidden><span>AI のモデル</span><select data-set="analysis.claudeModel"></select></label>
+      <label class="field" data-ai="openai" hidden><span>AI のモデル</span><select data-set="analysis.openaiModel"></select></label>
+      <label class="field"><span>投稿に付けるハッシュタグ</span><input autocomplete="off" data-set="analysis.hashtags" maxlength="80"></label>
+      <div class="paid-box" data-paid="ai">
+        <label class="check"><input type="checkbox" data-set="analysis.autoAfterStream"> <span class="paid-tag">¥ 有料</span> 配信が終わったら自動で分析する</label>
+        <label class="field inline"><span>1回に使ってよい円(上限)</span><input type="number" min="1" max="10000" step="1" inputmode="numeric" data-set="analysis.autoMaxYen"></label>
+        <p class="hint">配信のたびに、確かめずに送ります。上限を超えそうなときは、送らずに止めて、この画面で知らせます。「無料枠」のキーを選んでいるときは、上限を使いません。</p>
+        <p class="hint warn-text" id="autoNeedRestart" hidden>▲ 上限は、このツールを開き直すと使えます。</p>
+      </div>
+    </div>
+
+    <div class="card" data-page="main">
+      <h2>ffmpeg(動画を扱う道具)の場所</h2>
+      <label class="field"><span>ffmpeg の場所</span><input autocomplete="off" data-set="analysis.ffmpegPath"></label>
+      <label class="field"><span>ffprobe の場所</span><input autocomplete="off" data-set="analysis.ffprobePath"></label>
+    </div>
+
+    <div class="card wide" id="patternCard" data-page="patterns">
+      <h2>勝ちと負けの共通パターン</h2>
+      <p class="tip hint">録画から PC が数えた事実だけで、勝ったときと負けたときをくらべます。AI は使いません。録画を増やすには、<a href="#analysis/main">録画を分析する</a> の「試合を読むだけ」を押します。</p>
+      <div class="two-col">
+        <label class="field"><span>数える範囲</span><select id="patternSelect"></select></label>
+        <label class="field"><span>試合の種類</span><select id="patternKind"><option value="ranked">ランクマッチだけ</option><option value="human">対人戦のみ(ランクマッチも、それ以外も)</option><option value="other">ランクマッチ以外の対人戦</option><option value="casual">カジュアルだけ</option><option value="battlehub">バトルハブだけ(人が相手)</option><option value="practice">練習だけ(CPU 戦・まねもん)</option><option value="all">全部(練習も)</option></select></label>
+        <label class="field"><span>分け方</span><select id="patternBy"><option value="match">勝った試合と負けた試合</option><option value="round">取ったラウンドと落としたラウンド</option></select></label>
+      </div>
+      <p id="patternNote" class="muted"></p>
+      <div id="patternOut"></div>
+      <details class="part" name="pattern" id="trendBox" hidden>
+        <summary>移り変わり</summary>
+        <div class="two-col">
+          <label class="field"><span>見る項目</span><select id="trendItem"></select></label>
+          <label class="field"><span>区切り</span><select id="trendStep"><option value="20">20試合ごと</option><option value="day">日ごと</option><option value="week">週ごと(月曜から)</option></select></label>
+        </div>
+        <div id="trendOut"></div>
+      </details>
+    </div>
+
+    <div class="card wide" data-page="results">
+      <h2>分析の結果</h2>
+      <ul class="results" id="resultList"></ul>
+    </div>
+
+    <div class="card wide" id="resultView" data-page="result" data-nofold hidden>
+      <h2 id="rvHeadline">—</h2>
+      <p class="muted" id="rvMeta"></p>
+      <p class="state-text" id="rvNote" hidden></p>
+      <details class="part" name="rv" id="rvFirst" open>
+      <summary>まとめ</summary>
+      <div class="stats" id="rvStats"></div>
+      <p id="rvSummary" class="summary"></p>
+      </details>
+      <details class="part" name="rv">
+      <summary>課題と良かったところ</summary>
+      <div class="two-col">
+        <div><h3>課題(ここを練習)</h3><ol id="rvIssues" class="issues"></ol></div>
+        <div><h3>良かったところ</h3><ul id="rvGood"></ul></div>
+      </div>
+      </details>
+      <details class="part" name="rv">
+      <summary>1試合ずつ</summary>
+      <p class="tip hint">押すと開きます。時間は、録画の中の時間です。</p>
+      <div class="solo" id="rvMatches"></div>
+      </details>
+      <details class="part" name="rv">
+        <summary>相手のキャラ別</summary>
+        <table class="byopp" id="rvByOpp"></table>
+      </details>
+    </div>
+
+    <div class="card wide" id="resultPost" data-page="post" data-nofold hidden>
+      <h2>結果を投稿</h2>
+      <details class="part" name="rvpost">
+      <summary>投稿の画像</summary>
+      <canvas id="cardCanvas" width="1200" height="675" class="card-canvas" aria-label="結果の画像"></canvas>
+      <p><button type="button" class="small" id="btnCardDownload">画像を保存</button></p>
+      </details>
+      <details class="part" name="rvpost" open>
+      <summary>X に投稿</summary>
+      <div class="flow">
+      <div class="bare" data-xapi>
+      <fieldset class="seg-field">
+        <legend>投稿のしかた</legend>
+        <label><input type="radio" name="xMode" value="quote" checked> 配信のアーカイブを引用(おすすめ)</label>
+        <label><input type="radio" name="xMode" value="reply"> アーカイブに返信</label>
+        <label><input type="radio" name="xMode" value="plain"> ふつうに投稿</label>
+      </fieldset>
+      <div class="key-row" id="archiveRow">
+        <label class="field wide"><span>X ライブのアーカイブの投稿 URL</span><input id="archiveUrl" placeholder="https://x.com/ユーザー名/status/..." maxlength="300"></label>
+        <button type="button" class="paid" data-paid="x" id="btnFindArchive"><span class="paid-tag">¥ 有料</span><span class="label">自分の投稿から探す</span></button>
+      </div>
+      </div>
+      <label class="field"><span>投稿する文</span><textarea id="xText" rows="5" maxlength="1000"></textarea></label>
+      <p class="counter" id="xCounter" aria-live="polite"></p>
+      <p class="btn-row"><button type="button" class="primary" id="btnOpenX">画像をコピーして X を開く</button></p>
+      <p class="hint" id="openXHow">X の投稿画面が、この文を入れた形で開きます。そこで貼りつけ(Ctrl + V)をすると、画像が付きます。投稿のボタンは自分で押します。料金はかかりません。</p>
+      <div class="bare" data-xapi>
+      <label class="check"><input type="checkbox" id="xWithImage" checked> 画像を付ける</label>
+      </div>
+      <p class="btn-row"><button type="button" class="paid" data-xapi data-paid="x" id="btnPostX"><span class="paid-tag">¥ 有料</span><span class="label">X に投稿する</span></button> <button type="button" id="btnSaveEdits" class="small">文を保存</button></p>
+      <p class="hint" data-xapi>X の API は使った分だけお金がかかります(ふつうの投稿 約2.4円、URL を含む投稿 約32円。2026年12月29日に確かめた料金表と、1ドル160円での計算)。引用は投稿の中にアーカイブの URL を入れる形なので、URL を含む投稿の値段になります。返信なら URL が入らないぶん安くなります。</p>
+      </div>
+      </details>
+      <details class="part" name="rvpost">
+      <summary>Discord に投稿</summary>
+      <label class="field"><span>投稿する文</span><textarea id="discordText" rows="4" maxlength="1800"></textarea></label>
+      <label class="check"><input type="checkbox" id="dcWithImage" checked> 画像を付ける</label>
+      <p><button type="button" id="btnPostDiscord">Discord に投稿する</button></p>
+      </details>
+      <ul id="postedList" class="posted"></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 動画 ================= -->
+<section class="tab" id="tab-videos" hidden>
+  <div class="grid">
+    <div class="card tall" data-page="upload">
+      <h2>YouTube に投稿</h2>
+      <p id="videoLogin" class="state-text"></p>
+      <div id="videoForm">
+        <label class="field"><span>録画</span><select id="videoSelect"></select></label>
+        <p><button type="button" id="btnVideoRefresh" class="small">一覧を読み直す</button></p>
+        <label class="field"><span>題名</span><input id="videoTitle" autocomplete="off"></label>
+        <label class="field"><span>説明</span><textarea id="videoText" rows="9"></textarea></label>
+        <p class="counter" id="videoCounter" aria-live="polite"></p>
+        <p class="hint" id="videoDraftNote"></p>
+        <div class="btn-row"><label class="check"><input type="checkbox" id="videoResults" checked> 頭出しに勝ち負けも入れる</label> <button type="button" class="small" id="btnVideoDraft">題名と説明を作り直す</button></div>
+      </div>
+      <div id="videoJob" hidden>
+        <p id="videoJobState" class="state-text" aria-live="polite"></p>
+        <p id="videoJobName"></p>
+        <progress max="1" value="0"></progress>
+        <p id="videoJobLeft" class="mono"></p>
+        <p class="btn-row"><button type="button" id="btnVideoStop">止める</button> <button type="button" class="primary" id="btnVideoResume" hidden>続きから送る</button> <button type="button" class="danger" id="btnVideoCancel">投稿を取り消す</button></p>
+      </div>
+    </div>
+
+    <div class="card" id="videoHandCard" data-page="upload">
+      <h2>自分で投稿する(準備はいりません)</h2>
+      <ol class="hand-steps">
+        <li>
+          <button type="button" class="primary" id="btnHandOpen">YouTube とフォルダを開く</button>
+          <p class="hint" id="handOpenNote">YouTube の投稿の画面と、録画のフォルダが開きます。YouTube にログインしていなければ、先にログインしてください。</p>
+        </li>
+        <li>フォルダで選ばれている動画を、YouTube の画面に引っぱって入れます。<p class="mono" id="handName"></p></li>
+        <li>題名と説明を、コピーして貼ります。<span class="btn-row"><button type="button" class="small" id="btnHandTitle">題名をコピー</button> <button type="button" class="small" id="btnHandText">説明をコピー</button></span></li>
+        <li>YouTube の画面で、だれに見せるかを選んで終わりです。はじめは「限定公開」(URL を知っている人だけ)が安心です。<span class="btn-row"><button type="button" class="small" id="btnHandDone" aria-pressed="false">「投稿した」の印を付ける</button></span></li>
+      </ol>
+      <p class="hint">料金はかかりません。15分より長い動画は、先に <a href="https://www.youtube.com/verify" target="_blank" rel="noopener noreferrer">YouTube で電話番号の確認</a>が要ります。録画に映った名前や声は、そのまま出ます。</p>
+      <p class="hint warn-text" id="handMkv" hidden>▲ この録画の形(MKV)は、YouTube の公式の対応表にありません。受けつけられないときは、OBS の「ファイル」→「録画の再多重化」で MP4 にしてください。</p>
+    </div>
+
+    <div class="card" id="videoSendCard" data-page="upload">
+      <h2>ボタン1つで投稿する</h2>
+      <div id="videoAutoNeed" hidden>
+        <p>このツールから直接送る、慣れた人向けの方法です。途中で止まっても、続きから送れます。</p>
+        <p class="hint">はじめに1回だけ、Google の開発者向けの画面で準備が要ります(料金はかかりません)。</p>
+        <p><button type="button" class="small" id="btnAutoSetup">準備の画面へ(連携 → YouTube)</button></p>
+      </div>
+      <div id="videoAutoForm">
+      <fieldset class="seg-field">
+        <legend>だれに見せるか</legend>
+        <label><input type="radio" name="videoPrivacy" value="unlisted" checked> 限定公開(URL を知っている人だけ)</label>
+        <label><input type="radio" name="videoPrivacy" value="private"> 非公開(自分だけ)</label>
+        <label><input type="radio" name="videoPrivacy" value="public"> 公開(だれでも)</label>
+      </fieldset>
+      <label class="check"><input type="checkbox" id="videoPromotion"> 有料プロモーションを含む(企業からお金や品物をもらった宣伝があるとき)</label>
+      <p><button type="button" class="primary" id="btnVideoSend">YouTube に投稿する</button></p>
+      <p class="hint">料金はかかりません。配信中・録画中・SF6 を起動しているあいだは止まり、終わると続きから送ります。このツールを開き直しても、続きから送ります。</p>
+      <p><button type="button" class="small" id="btnHandShow" aria-expanded="false">自分で投稿する方法も見る</button></p>
+      </div>
+    </div>
+
+    <div class="card" id="videoUploadsBox" data-page="upload" hidden>
+      <h2>投稿した動画</h2>
+      <ul id="videoUploads" class="video-uploads"></ul>
+    </div>
+
+    <div class="card wide" data-page="cut">
+      <h2>待ち時間を切った動画を作る</h2>
+      <p class="tip hint">試合と、声(通話・独り言・チャットの読み上げ)がある所を残して、待ち時間を切ります。試合の始まりと終わりに、相手のキャラ・勝ち負け・MR の文字が入ります。相手の名前などは、下で選んだ形で隠します。元の録画は変わりません。料金はかかりません。</p>
+      <div id="cutForm">
+        <label class="field"><span>録画(試合に分けたもの)</span><select id="cutSelect"></select></label>
+        <p id="cutNote" aria-live="polite"></p>
+        <label class="check" id="cutNoVoiceRow" hidden><input type="checkbox" id="cutNoVoice"> この録画には、残したい声(通話・独り言・読み上げ)は入っていない</label>
+        <div class="row2">
+          <fieldset class="seg-field">
+            <legend>相手の隠す部分</legend>
+            <label><input type="checkbox" data-set="edit.hide.name"> 名前</label>
+            <label><input type="checkbox" data-set="edit.hide.comment"> コメント・称号</label>
+            <label><input type="checkbox" data-set="edit.hide.club"> クラブ名</label>
+          </fieldset>
+          <fieldset class="seg-field hide-style">
+            <legend>隠し方</legend>
+            <label><input type="radio" name="hideStyle" value="mosaic" data-set="edit.hideStyle"> <span>モザイク</span> <img src="img/hide-mosaic.png" width="252" height="44" alt=""></label>
+            <label><input type="radio" name="hideStyle" value="blur" data-set="edit.hideStyle"> <span>ぼかし</span> <img src="img/hide-blur.png" width="252" height="44" alt=""></label>
+            <label><input type="radio" name="hideStyle" value="black" data-set="edit.hideStyle"> <span>黒でぬる</span> <img src="img/hide-black.png" width="252" height="44" alt=""></label>
+          </fieldset>
+        </div>
+        <p id="cutHideNote" class="state-text waiting" aria-live="polite" hidden></p>
+        <p><button type="button" class="primary" id="btnCut" disabled>この形で作る</button></p>
+      </div>
+      <div id="cutJob" hidden>
+        <p id="cutJobState" class="state-text" aria-live="polite"></p>
+        <p id="cutJobName"></p>
+        <progress max="1" value="0"></progress>
+        <p class="btn-row"><button type="button" class="danger" id="btnCutCancel">作るのをやめる</button></p>
+      </div>
+      <p id="cutError" class="state-text error" hidden></p>
+      <div id="cutMadeBox" hidden>
+        <h3>できた動画</h3>
+        <ul id="cutMade" class="shelf"></ul>
+      </div>
+    </div>
+
+    <div class="card wide" data-page="shelf">
+      <h2>動画の片づけ</h2>
+      <p class="tip hint">選んだものだけを、Windows のごみ箱に入れます。自動では消しません。試合の記録や分析の結果は残ります。このツールと関係のない動画は、ここには出ません。<br>録画は、読み取りを直したあとの答え合わせや、新しい項目の数え直しに使います。取っておきたいものには「残す」の印を付けてください。印があるあいだは選べません。</p>
+      <details class="part" name="shelf" open><summary>録画</summary><ul id="shelfRecordings" class="shelf"></ul></details>
+      <details class="part" name="shelf"><summary>待ち時間を切った動画</summary><ul id="shelfEdits" class="shelf"></ul></details>
+      <details class="part" name="shelf"><summary>負けた場面の動画</summary><ul id="shelfScenes" class="shelf"></ul></details>
+      <p class="btn-row"><button type="button" id="btnShelfRemove" disabled>選んだものをごみ箱へ</button> <span id="shelfPicked" class="muted" aria-live="polite"></span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 連携 ================= -->
+<section class="tab" id="tab-links" hidden>
+  <div class="grid">
+    <div class="card flow" data-page="twitch">
+      <h2>Twitch</h2>
+      <p class="state-text" data-twitch="state"></p>
+      <label class="check"><input type="checkbox" data-set="twitch.enabled"> Twitch を使う</label>
+      <p><button type="button" class="primary" data-twitch="login">Twitch にログイン</button> <button type="button" class="small" id="btnTwitchLogout">ログアウト</button></p>
+      <div class="device-code" data-twitch="code" hidden>
+        <p>次のページを開いて「許可」を押してください。コードを聞かれたら、これを入れます。</p>
+        <p class="code mono" data-twitch="word"></p>
+        <p><a data-twitch="link" target="_blank" rel="noopener noreferrer">twitch.tv/activate を開く</a></p>
+      </div>
+      <p class="hint">登録や番号の入力はいりません。パスワードは Twitch の画面で入れるので、このツールには渡りません。やめるときは「ログアウト」を押します(Twitch の<a href="https://www.twitch.tv/settings/connections" target="_blank" rel="noopener noreferrer">許可を取り消す画面</a>からもできます)。</p>
+      <label class="field"><span>タイトルの形</span><input autocomplete="off" data-set="twitch.titleTemplate" maxlength="140"></label>
+      <label class="check"><input type="checkbox" data-set="twitch.chat"> チャットを受け取る</label>
+      <label class="check"><input type="checkbox" data-set="twitch.alerts"> アラートを受け取る</label>
+      <p class="hint">外すと、オーバーレイ・読み上げ・この画面・スマホの手元の画面のどれにも出なくなります。</p>
+      <details class="part">
+        <summary>自分の Client ID を使うとき(ふつうは空のまま)</summary>
+        <label class="field"><span>Client ID(Twitch の開発者ページで、自分で作ったアプリの ID)</span><input data-set="twitch.clientId" autocomplete="off" spellcheck="false"></label>
+        <p class="hint">変えたら、もう一度ログインしてください。</p>
+      </details>
+    </div>
+
+    <div class="card flow" data-page="youtube">
+      <h2>YouTube</h2>
+      <p id="youtubeState" class="state-text"></p>
+      <label class="field"><span>クライアント ID(Google Cloud の「デスクトップ アプリ」)</span><input data-set="youtube.clientId" autocomplete="off" spellcheck="false"></label>
+      <div class="secret-row" data-secret="youtubeClientSecret">
+        <label class="field"><span>クライアント シークレット</span><input type="password" autocomplete="new-password"></label>
+        <button type="button">保存</button>
+        <span class="secret-state"></span>
+      </div>
+      <p class="hint">YouTube API Services を使っています。ログインすると、<a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube の利用規約</a>と、このツールの<a href="/panel/privacy.html" target="_blank" rel="noopener">データの扱い</a>に同意したことになります。<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google のプライバシーポリシー</a>・<a href="https://security.google.com/settings/security/permissions" target="_blank" rel="noopener noreferrer">許可を取り消す画面</a></p>
+      <p><button type="button" class="primary" id="btnYoutubeLogin">YouTube にログイン</button> <button type="button" class="small" id="btnYoutubeLogout">ログアウト</button></p>
+      <label class="field"><span>動画の題名の形(後ろに録画の日付が付きます)</span><input autocomplete="off" data-set="youtube.titleTemplate" maxlength="140"></label>
+      <label class="check"><input type="checkbox" data-set="youtube.chat"> 配信中のチャットを受け取る</label>
+      <label class="check"><input type="checkbox" data-set="youtube.alerts"> アラート(スーパーチャット・メンバー)を受け取る</label>
+      <p class="tip hint">ログインすると、配信中のチャットと視聴者数、「動画の投稿・片づけ」の「ボタン1つで投稿する」が使えます。チャットは8〜13秒ごとにまとめて届きます。ログインしなくても、YouTube への配信と「自分で投稿する」はできます。もらう権限は、投稿と、見ることだけです。動画を消す権限はもらわないので、YouTube のチャットを打つのは YouTube の画面でします。</p>
+    </div>
+
+    <div class="card flow" data-page="x">
+      <h2>X</h2>
+      <p class="hint">配信のあとの結果は、<a href="#review/main">「今日のまとめ・投稿」</a>の「画像をコピーして X を開く」から投稿します。準備も料金もいりません。</p>
+      <p class="hint">X に配信するときは、<a href="#software/main">「配信ソフト・送り先」</a>の「もう1つの送り先」に、X の鍵を入れます。</p>
+      <div class="bare" data-xapi>
+      <p id="xState" class="state-text"></p>
+      <label class="check"><input type="checkbox" data-set="x.enabled"> X を使う</label>
+      <label class="field"><span>Client ID(X の開発者ページの OAuth 2.0 Client ID)</span><input data-set="x.clientId" autocomplete="off" spellcheck="false"></label>
+      <p><button type="button" class="paid" data-paid="x" id="btnXLogin"><span class="paid-tag">¥ 有料</span><span class="label">X にログイン</span></button> <button type="button" class="small" id="btnXLogout">ログアウト</button></p>
+      <div class="cost">
+      <p class="hint">X の API は、使った分だけお金がかかります。かかるのは、<strong>「¥ 有料」の印のボタンを押したときだけ</strong>です。</p>
+      <ul class="hint">
+        <li>X にログイン: 約2円かかることがあります</li>
+        <li>X に投稿する: 約2.4円(URL を含む投稿は約32円)</li>
+        <li>自分の投稿から探す: 約6円まで</li>
+      </ul>
+      <p class="hint">2026年12月29日に確かめた料金表と、1ドル160円での計算です。「X に投稿」の「画像をコピーして X を開く」は、X の画面で自分で投稿するので、かかりません。</p>
+      </div>
+      </div>
+      <label class="field"><span>X ライブのタイトルの形(見本として出すだけ)</span><input autocomplete="off" data-set="x.titleTemplate" maxlength="140"></label>
+      <label class="check" data-xapi><input type="checkbox" data-set="x.allowLong"> 280字(日本語140字)を超える投稿を許す(X Premium のとき)</label>
+    </div>
+
+    <div class="card flow" data-page="ai">
+      <h2>分析の AI</h2>
+      <label class="field"><span>使う AI</span>
+        <select data-set="analysis.ai">
+          <option value="gemini">Gemini(Google)… 動画をそのまま見せられる</option>
+          <option value="claude">Claude(Anthropic)… 写真を並べて見せる</option>
+          <option value="openai">GPT(OpenAI)… 写真を並べて見せる</option>
+        </select>
+      </label>
+      <p id="aiState" class="state-text"></p>
+      <p class="hint">AI は、使った分だけお金がかかります(Gemini の無料枠のキーを除く)。かかるのは、「分析を始める」など<strong>「¥ 有料」の印が付いた所を使ったときだけ</strong>です。ボタンで送るときは、先に円のめやすを出します。キーの保存と「モデルの一覧を読み込む」では、かかりません。</p>
+      <div data-ai="gemini">
+        <div class="secret-row" data-secret="geminiApiKey">
+          <label class="field"><span>API キー(Google AI Studio で作る)</span><input type="password" autocomplete="new-password"></label>
+          <button type="button">保存</button>
+          <span class="secret-state"></span>
+        </div>
+        <label class="field"><span>キーの種類</span>
+          <select data-set="analysis.keyPlan">
+            <option value="paid">有料枠(支払いを設定したキー)</option>
+            <option value="free">無料枠</option>
+          </select>
+        </label>
+        <p class="hint">キーを見ただけでは区別できないので、選んでください。わからないときは「有料枠」のままにします。</p>
+        <p class="hint warn-text">無料枠で使うと、送った動画が Google の改善に使われることがあります。気になるときは、Google AI Studio で支払いを設定した(有料の)キーを使ってください。</p>
+      </div>
+      <div data-ai="claude" hidden>
+        <div class="secret-row" data-secret="claudeApiKey">
+          <label class="field"><span>API キー(Claude Console で作る)</span><input type="password" autocomplete="new-password"></label>
+          <button type="button">保存</button>
+          <span class="secret-state"></span>
+        </div>
+        <p class="hint">Claude のアプリの月額プランとは別に、使った分の料金がかかります。送った画像は AI の学習に使わないと、公式の説明にあります(2026年12月30日に確認)。</p>
+      </div>
+      <div data-ai="openai" hidden>
+        <div class="secret-row" data-secret="openaiApiKey">
+          <label class="field"><span>API キー(OpenAI の開発者向けの画面で作る)</span><input type="password" autocomplete="new-password"></label>
+          <button type="button">保存</button>
+          <span class="secret-state"></span>
+        </div>
+        <p class="hint">ChatGPT の月額プランとは別に、使った分の料金がかかります。送ったものは、自分で許可しないかぎり AI の学習に使わないと、公式の説明にあります(2026年12月30日に確認)。</p>
+      </div>
+      <p class="hint warn-text" data-sees="images" hidden>▲ この AI には動画を渡せないので、体力が大きく減った所の写真を並べて送ります。写真のない時間のことは、AI にはわかりません。本物の試合での答えの良さは、まだ確かめていません。</p>
+      <p><button type="button" class="small" id="btnLoadModels">モデルの一覧を読み込む</button></p>
+    </div>
+
+    <div class="card flow" data-page="discord">
+      <h2>Discord</h2>
+      <div class="secret-row" data-secret="discordWebhookUrl">
+        <label class="field"><span>Webhook の URL(サーバー設定 → 連携サービス → ウェブフック)</span><input type="password" autocomplete="new-password"></label>
+        <button type="button">保存</button>
+        <span class="secret-state"></span>
+      </div>
+      <p><button type="button" class="small" id="btnDiscordTest">テストを送る</button></p>
+      <label class="check"><input type="checkbox" data-set="discord.notifyOnLive"> 配信を始めたら知らせる</label>
+      <label class="field"><span>知らせる文</span><textarea data-set="discord.liveMessage" rows="3" maxlength="300"></textarea></label>
+      <p class="tip hint">{game} ゲーム名、{title} 配信タイトル、{links} Twitch の配信の URL に置きかわります。</p>
+    </div>
+
+    <div class="card flow" data-page="calls">
+      <h2>通話アプリ</h2>
+      <p class="tip hint">配信ソフトに「通話: Discord」のような名前のソース(アプリケーション オーディオ キャプチャ。OBS では「アプリケーション音声キャプチャ」)があると、その声を配信に載せるかどうかを「配信中の操作」の画面で切りかえられます。</p>
+      <table class="calls-edit" id="callsTable"></table>
+      <p><button type="button" class="small" id="btnCallAdd">足す</button> <button type="button" id="btnCallsSave">保存</button></p>
+    </div>
+
+    <div class="card flow" data-page="games">
+      <h2>ゲームの見分け方</h2>
+      <fieldset class="seg-field">
+        <legend>ゲーム名の決め方</legend>
+        <label><input type="radio" name="gameMode" value="auto" data-set="game.mode"> 動いているゲームから自動で</label>
+        <label><input type="radio" name="gameMode" value="manual" data-set="game.mode"> 自分で決める</label>
+      </fieldset>
+      <label class="field"><span>自分で決めるときのゲーム名(Twitch のカテゴリ名)</span><input autocomplete="off" data-set="game.manual" maxlength="80" placeholder="Street Fighter 6"></label>
+      <h3>自分で足すゲーム</h3>
+      <p class="tip hint">「exe の名前」は、ゲームを動かしているときに、Windows の「タスク マネージャー」→「詳細」に出る名前です。ジャンルを選ぶと、そのジャンルの並びで映ります。</p>
+      <div id="gamesTable" class="games-edit"></div>
+      <p><button type="button" class="small" id="btnGameAdd">足す</button> <button type="button" id="btnGamesSave">保存</button></p>
+      <h3>もらったファイルで足す</h3>
+      <p class="tip hint">ほかの人が作った「ゲームのファイル」(.json)を読みこみます。書けるのは、名前・カテゴリー・exe の名前・ジャンルだけです。</p>
+      <p><button type="button" class="small" id="btnGameFile">ファイルを選ぶ</button><input type="file" id="gameFile" accept=".json,application/json" hidden></p>
+      <ul id="myGames" class="game-files"></ul>
+      <details><summary>はじめから知っているゲーム</summary><ul id="knownGames" class="known"></ul></details>
+    </div>
+
+    <div class="card" data-page="phone">
+      <h2>スマホから操作</h2>
+      <label class="check"><input type="checkbox" data-set="server.lan"> 同じ Wi-Fi のスマホから使えるようにする</label>
+      <p id="lanState" class="state-text" role="status"></p>
+      <div id="lanUrls"></div>
+      <p class="hint">画面が1つだけでも、ゲームを開いたまま、手元で配信や録画を始める・止めることができます。QR コードを出して、スマホのカメラを向けると開けます(タスクバーの右下のアイコンの右クリックからも出せます)。<strong>合言葉が入っているので、人に見せたり、配信に映したりしないでください。</strong></p>
+      <p class="tip hint">一度開いたら、スマホのブラウザのブックマークに入れておくと、次から QR コードなしで開けます。ホーム画面に追加したアイコンからは、機種によって開けないことがあります。</p>
+      <p><a href="/panel/phone.html" target="_blank" rel="noopener">「手元の画面」を、この PC で見てみる</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= はじめの案内 ================= -->
+<section class="tab" id="tab-guide" hidden>
+  <div class="card guide" id="guideCard" data-page="main" data-nofold>
+    <h2>はじめの案内</h2>
+    <p class="hint" id="guideOwner" hidden>前に選んだ内容です。選び直すと、すぐに変わります。</p>
+
+    <div data-step="use">
+      <h3>何に使いますか</h3>
+      <label class="check"><input type="radio" name="guideUse" value="stream" data-set="guide.use"> <span>ゲームを<strong>配信する</strong>(録画もできます)</span></label>
+      <label class="check"><input type="radio" name="guideUse" value="record" data-set="guide.use"> <span>ゲームを<strong>録画する</strong>(配信はしません。どこにも送らず、登録もいりません)</span></label>
+      <label class="check"><input type="radio" name="guideUse" value="watch" data-set="guide.use"> <span>前に録ったストリートファイター6の動画を、<strong>ふりかえる</strong>だけ</span></label>
+      <div data-use="stream record">
+        <label class="check"><input type="checkbox" data-set="guide.sf6"> ストリートファイター6もする(MR・ふりかえり・分析の画面を出します)</label>
+      </div>
+      <p class="hint">選んだ使い方で要る画面だけを、メニューに出します。あとからいつでも選び直せます。</p>
+      <label class="check"><input type="checkbox" data-set="guide.all"> 使わない画面も、全部メニューに出す</label>
+    </div>
+
+    <div data-step="software" hidden>
+      <h3 data-record="何を使って録画しますか">どれで配信しますか</h3>
+      <label class="check"><input type="radio" name="guideSoftware" value="studio" data-set="broadcast.software"> <span data-record="このツールだけで録る(おすすめ。ほかのソフトはいりません)">かんたん配信(おすすめ。ほかのソフトはいりません)</span> <span class="hint" data-found="studio"></span></label>
+      <label class="check"><input type="radio" name="guideSoftware" value="obs" data-set="broadcast.software"> OBS <span class="hint" data-found="obs"></span></label>
+      <label class="check"><input type="radio" name="guideSoftware" value="streamlabs" data-set="broadcast.software"> Streamlabs <span class="hint" data-found="streamlabs"></span></label>
+      <p class="hint" data-record="迷ったら、いちばん上のままで大丈夫です。あとから変えられます。">迷ったら「かんたん配信」で始めて、あとから変えられます。チャットの見た目や読み上げの設定は、そのまま引きつぎます。</p>
+    </div>
+
+    <div data-step="dest" hidden>
+      <h3>どこに配信しますか</h3>
+      <div data-with="studio">
+        <label class="check"><input type="checkbox" data-set="studio.toTwitch"> Twitch</label>
+        <div data-dest="toTwitch">
+        <p>ログインすると、配信・チャット・読み上げ・アラートがまとめて使えます。パスワードは、このツールには渡りません。</p>
+        <p><button type="button" class="primary" data-twitch="login">Twitch にログイン</button> <span class="state-text" data-twitch="state"></span></p>
+        <div class="device-code" data-twitch="code" hidden>
+          <p>次のページを開いて「許可」を押してください。コードを聞かれたら、これを入れます。</p>
+          <p class="code mono" data-twitch="word"></p>
+          <p><a data-twitch="link" target="_blank" rel="noopener noreferrer">twitch.tv/activate を開く</a></p>
+        </div>
+        <details class="part">
+          <summary>ログインせず、ストリームキーで配信するとき</summary>
+          <p><a href="https://dashboard.twitch.tv/settings/stream" target="_blank" rel="noopener noreferrer">Twitch の配信の設定を開く</a>と、「ストリームキー」とコピーのボタンがあります。</p>
+          <div class="secret-row" data-secret="twitchStreamKey">
+            <label class="field"><span>Twitch のストリームキー</span><input type="password" autocomplete="new-password"></label>
+            <button type="button">保存</button>
+            <span class="secret-state"></span>
+          </div>
+        </details>
+        </div>
+        <label class="check"><input type="checkbox" data-set="studio.toYoutube"> YouTube</label>
+        <div data-dest="toYoutube" hidden>
+        <p>YouTube の「ストリームキー」を入れます。<a href="https://www.youtube.com/livestreaming" target="_blank" rel="noopener noreferrer">YouTube のライブ配信の画面を開く</a>と、コピーのボタンがあります。はじめて使うときは、YouTube の準備に最大24時間かかることがあります。</p>
+        <div class="secret-row" data-secret="youtubeStreamKey">
+          <label class="field"><span>YouTube のストリームキー</span><input type="password" autocomplete="new-password"></label>
+          <button type="button">保存</button>
+          <span class="secret-state"></span>
+        </div>
+        <p class="hint">題名と「だれに見せるか」は、YouTube の画面で決めます。</p>
+        </div>
+        <p class="hint warn-text">▲ ストリームキーを知っている人は、あなたのチャンネルで配信できてしまいます。だれにも見せないでください。</p>
+        <p class="hint">あとでするなら、そのまま「次へ」を押してください。はじめは録画で試せます。X など、ほかの所へ送る設定は「配信ソフト・送り先」にあります。</p>
+      </div>
+      <p data-with="obs" hidden>送り先は、OBS の「設定」→「配信」で決めます。このツールとのつなぎ方は「配信ソフト・送り先」の画面に出ます。</p>
+      <p data-with="streamlabs" hidden>送り先は、Streamlabs の「設定」→「配信」で決めます。このツールとのつなぎ方は「配信ソフト・送り先」の画面に出ます。</p>
+      <p class="hint">チャットを画面に出す・読み上げる・アラートを出すには、Twitch か YouTube へのログインが要ります。あとから「ログイン・連携」でもできます。</p>
+    </div>
+
+    <div data-step="folder" hidden>
+      <h3>録画はどこにありますか</h3>
+      <ul class="guide-folders" id="guideFolders"></ul>
+      <label class="field"><span>ほかの場所(フォルダの住所を貼りつけ)</span><input autocomplete="off" spellcheck="false" data-set="analysis.recordDir" placeholder="C:\…"></label>
+      <p class="hint">フォルダの中の動画を一覧に出すだけです。勝手に消したり、送ったりしません。ゲームの画面がそのまま録れている、横画面の録画を使ってください。</p>
+    </div>
+
+    <div data-step="tools" hidden>
+      <h3>この PC の用意</h3>
+      <ul class="steps" id="guideTools"></ul>
+      <div id="guideFfmpeg" hidden>
+        <p><button type="button" id="btnGuideFfmpeg">ffmpeg を入れる</button> <span id="guideFfmpegState" role="status"></span></p>
+        <p class="hint">Windows の「winget」を使って、<a href="https://www.gyan.dev/ffmpeg/builds/" target="_blank" rel="noopener noreferrer">gyan.dev</a> が配っている ffmpeg(無料。ライセンスは GPL-3.0)をダウンロードして入れます。押すと、winget と ffmpeg の利用条件に同意したことになります。</p>
+      </div>
+      <p><button type="button" class="small" id="btnGuideLook">もう一度調べる</button></p>
+    </div>
+
+    <div data-step="done" hidden>
+      <h3>用意ができました</h3>
+      <div data-use="stream">
+        <ol class="guide-next" data-with="studio">
+          <li>ゲームを起動します。</li>
+          <li>「配信中の操作」の画面で「配信の画面を開く」を押し、マイクを「許可」します。</li>
+          <li>はじめは「録画だけ始める」で、映りと声を確かめるのがおすすめです。</li>
+        </ol>
+        <p data-with="obs" hidden>「配信ソフト・送り先」の画面で、OBS とつなぎ、シーンを作ります。</p>
+        <p data-with="streamlabs" hidden>「配信ソフト・送り先」の画面で、Streamlabs とつなぎ、シーンを作ります。</p>
+      </div>
+      <div data-use="record" hidden>
+        <ol class="guide-next" data-with="studio">
+          <li>ゲームを起動します。ゲームの表示の設定は「ボーダーレス」にしてください。</li>
+          <li>「録画の画面を開く」を押し、マイクを「許可」します。</li>
+          <li>「録画を始める」を押します。終わるときは、同じボタンを押します。</li>
+        </ol>
+        <p class="hint" data-with="studio">録った動画は、この PC の「ビデオ」の中の「配信者現る」に入ります。どこにも送られません。</p>
+        <p data-with="obs" hidden>録画は、いつものとおり OBS で始めて、OBS で止めます。このツールとのつなぎ方は、メニューの「録画の設定」に出ます。</p>
+        <p data-with="streamlabs" hidden>録画は、いつものとおり Streamlabs で始めて、Streamlabs で止めます。Streamlabs を起動すると、このツールと自動でつながります。</p>
+      </div>
+      <ol class="guide-next" data-use="watch">
+        <li>「録画の分析」の画面で、録画を選びます。</li>
+        <li>「試合を読むだけ」を押すと、試合に分けて数えます(お金はかかりません)。</li>
+        <li>負けた場面の動画は「ふりかえり」→「負けた場面」で作れます。</li>
+      </ol>
+      <p class="hint">「終わる」を押すと、その画面へ動きます。この案内は、メニューの「はじめの案内」からいつでも開けます。</p>
+    </div>
+
+    <p class="guide-nav"><button type="button" id="btnGuidePrev" hidden>◀ 前へ</button> <span class="muted" id="guideStep" aria-live="polite"></span> <button type="button" class="primary" id="btnGuideNext">次へ ▶</button></p>
+  </div>
+</section>
+
+<!-- ================= ログ ================= -->
+<section class="tab" id="tab-log" hidden>
+  <div class="card wide" data-page="main">
+    <h2>ログ</h2>
+    <ul class="logs" id="logList"></ul>
+  </div>
+</section>
+</main>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="confirmDialog">
+  <form method="dialog">
+    <p id="confirmText"></p>
+    <div class="dialog-buttons">
+      <button value="cancel" type="submit" id="confirmNo">キャンセル</button>
+      <button value="ok" type="submit" class="primary" id="confirmOk">はい</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="matchDialog">
+  <form method="dialog" id="matchForm">
+    <h2 id="matchTitle">試合を直す</h2>
+    <label class="field inline"><span>結果</span><select name="outcome"><option value="win">○ 勝ち</option><option value="lose">× 負け</option></select></label>
+    <label class="field inline"><span>自分のキャラ</span><select name="me"></select></label>
+    <label class="field inline"><span>相手のキャラ</span><select name="opp"></select></label>
+    <label class="field inline"><span>試合の前の MR</span><input name="mrBefore" type="number" min="0" max="9999" inputmode="numeric" placeholder="不明"></label>
+    <label class="field inline"><span>試合の後の MR</span><input name="mr" type="number" min="0" max="9999" inputmode="numeric" placeholder="不明"></label>
+    <div class="dialog-buttons">
+      <button value="delete" type="submit" class="danger" formnovalidate>この試合を消す</button>
+      <button value="cancel" type="submit" formnovalidate>キャンセル</button>
+      <button value="ok" type="submit" class="primary">保存</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="qrDialog" aria-labelledby="qrTitle">
+  <h2 id="qrTitle"></h2>
+  <div id="qrBox" class="qr-box"></div>
+  <p>スマホの<strong>カメラ</strong>を向けて、出てきたリンクを押してください。</p>
+  <p class="hint">2分たつと自動で消えます。</p>
+  <form method="dialog" class="dialog-buttons"><button type="button" class="small" id="btnQrCopy">リンクをコピー</button> <button type="submit" class="primary">閉じる</button></form>
+</dialog>
+</body>
+</html>

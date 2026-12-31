@@ -1,0 +1,12 @@
+{
+  "name": "KOF XV",
+  "category": "THE KING OF FIGHTERS XV",
+  "exe": [
+    "KOFXV_Steam.exe",
+    "KOFXV-Win64-Shipping.exe"
+  ],
+  "genre": "fighting",
+  "by": "配信者現る！",
+  "checked": "2026-12-27",
+  "note": "KOFXV-Win64-Shipping.exe は未確認"
+}

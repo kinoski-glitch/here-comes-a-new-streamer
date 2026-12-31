@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 172" width="360" height="172">
+  <!-- 自作の絵。入力表示のパッドの本体(ボタンは controller.js が上に置く) -->
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5684"/><stop offset=".45" stop-color="#2b3355"/><stop offset="1" stop-color="#171b2e"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c6f5"/><stop offset=".5" stop-color="#6473a8"/><stop offset="1" stop-color="#39436b"/></linearGradient>
+    <radialGradient id="well"><stop offset="0" stop-color="#0c0f1c"/><stop offset="1" stop-color="#1a2038"/></radialGradient>
+  </defs>
+  <path d="M66 49 H294 C324 49 335 76 344 108 C353 140 354 168 332 168 C312 168 304 157 284 157 H76 C56 157 48 168 28 168 C6 168 7 140 16 108 C25 76 36 49 66 49 Z" fill="url(#body)" stroke="url(#edge)" stroke-width="2"/>
+  <path d="M68 53 H292 C312 53 324 66 332 88" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="80" cy="103" r="50" fill="url(#well)" fill-opacity=".75"/>
+  <circle cx="280" cy="103" r="50" fill="url(#well)" fill-opacity=".75"/>
+  <rect x="142" y="59" width="76" height="40" rx="8" fill="#141930" stroke="#6473a8" stroke-opacity=".8"/>
+  <circle cx="149" cy="132" r="21" fill="#0b0e1a" stroke="#6473a8" stroke-width="1.5"/>
+  <circle cx="211" cy="132" r="21" fill="#0b0e1a" stroke="#6473a8" stroke-width="1.5"/>
+  <rect x="66" y="89" width="28" height="28" fill="#0d101d"/>
+</svg>

@@ -1,0 +1,7 @@
+# 設定・鍵・ログ・分析結果(あなたの PC の中だけに置く)
+data/
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+dist/

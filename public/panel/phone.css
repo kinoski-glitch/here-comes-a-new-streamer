@@ -1,0 +1,60 @@
+/* スマホの手元の画面。1画面におさめ、チャットだけが中で動く */
+html, body { height: 100%; overflow: hidden; }
+.phone {
+  height: 100dvh;
+  max-width: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.controls { flex: none; display: grid; gap: 8px; }
+.status { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.onair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.onair button { min-height: 48px; padding: 4px 6px; font-size: 16px; font-weight: 800; }
+.onair button.stop { border: 2.5px solid var(--bad); background: #3a0f17; }
+#live { font-size: 17px; font-variant-numeric: tabular-nums; }
+.viewers .site + .site { margin-left: 10px; }
+#ytChat { display: grid; gap: 4px; margin-top: 6px; }
+#ytChat .hint { margin: 0; }
+#ytChatLink { min-height: 40px; padding: 4px 8px; font-size: 13.5px; }
+.phone.typing #ytChat { display: none; }
+.viewers strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.notice, .down { margin: 0; padding: 6px 10px; border-radius: 10px; font-weight: 700; }
+.notice { border: 2px solid var(--warn); background: #2c2410; }
+.down { flex: none; border: 2px solid var(--bad); background: #3a0f17; }
+.toggle.huge { min-height: 92px; }
+.toggle .val { font-size: 19px; line-height: 1.25; white-space: nowrap; }
+.sub-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.sub-buttons > .small { min-height: var(--tap); padding: 4px 6px; font-size: 13.5px; }
+@media (max-width: 380px) {
+  .sub-buttons > .small { padding: 4px 2px; font-size: 12.5px; }
+}
+.sub-buttons [aria-pressed="true"] { background: #10303d; border: 2.5px solid var(--accent); }
+.xnote { margin: 0; font-size: 12px; }
+.sleep { font-size: 13.5px; }
+.sleep summary { padding: 6px 0; color: var(--ink-dim); cursor: pointer; }
+.sleep ul { margin: 0; padding-left: 1.2em; }
+.sleep li { margin: 2px 0; }
+.sleep p { margin: 6px 0 0; }
+
+.chat { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat h2 { font-size: 14px; margin: 0 0 6px; color: var(--ink-dim); }
+.chat .chatlist { flex: 1; min-height: 0; max-height: none; overscroll-behavior: contain; font-size: 17px; }
+.chat .chatlist:not(.mixed) .pf { display: none; } /* 見出しに書いてあるので、1行ごとには出さない */
+.empty { position: absolute; top: 40px; left: 4px; margin: 0; }
+.newer { position: relative; height: 0; } /* 一覧のすぐ上に重ねる。下に並ぶものが増えてもずれない */
+.newer button { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); border-color: var(--accent); }
+
+.phone.typing .onair, .phone.typing .sub-buttons, .phone.typing .xnote, .phone.typing .sleep { display: none; }
+.phone.typing .toggle.huge { min-height: 60px; }
+
+/* 横向き: 左にボタン、右にチャット */
+@media (orientation: landscape) and (max-height: 560px) {
+  .phone { flex-direction: row; flex-wrap: wrap; }
+  .down { flex: 1 0 100%; }
+  .controls { flex: 0 0 46%; align-content: start; overflow-y: auto; }
+  .chat { flex: 1; height: 100%; }
+  .toggle.huge { min-height: 76px; }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "アクション",
+  "type": "immersive",
+  "categories": [
+    "Hollow Knight: Silksong",
+    "Sekiro: Shadows Die Twice",
+    "Super Mario Odyssey"
+  ],
+  "horizontal": {
+    "avatar": [1660, 820, 260, 260],
+    "parts": {
+      "chat": [1500, 180, 400, 620]
+    }
+  }
+}

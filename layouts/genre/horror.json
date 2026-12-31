@@ -1,0 +1,30 @@
+{
+  "name": "ホラー",
+  "type": "immersive",
+  "categories": [
+    "Dead by Daylight",
+    "Phasmophobia",
+    "Resident Evil 4",
+    "Resident Evil Village",
+    "Outlast"
+  ],
+  "horizontal": {
+    "avatar": [1480, 640, 440, 440],
+    "parts": {
+      "chat": [1500, 110, 400, 510]
+    }
+  },
+  "vertical": {
+    "avatar": [440, 1070, 640, 850],
+    "parts": {
+      "chat": [24, 1070, 400, 640]
+    },
+    "afk": {
+      "away": [0, 348, 1080, 820],
+      "parts": {
+        "viewers": [24, 1186, 280, 78],
+        "chat": [24, 1272, 1032, 440]
+      }
+    }
+  }
+}

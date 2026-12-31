@@ -1,0 +1,107 @@
+/* 入力表示の、コントローラーの絵(オーバーレイとパネルで共通)。場所と大きさは controller.js が決める。
+   録画からも読むので、押したときの明るさを変えるときは inputs.js も確かめる */
+.device {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  height: 172px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(36, 42, 66, 0.92), rgba(12, 14, 24, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 20px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+}
+
+.gate {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,0,0,.55), rgba(0,0,0,.25));
+  border: 2px solid rgba(255,255,255,.18);
+}
+.gate::before, .gate::after {
+  content: "";
+  position: absolute;
+  background: rgba(255,255,255,.08);
+}
+.gate::before { left: 50%; top: 10%; bottom: 10%; width: 2px; transform: translateX(-1px); }
+.gate::after { top: 50%; left: 10%; right: 10%; height: 2px; transform: translateY(-1px); }
+.ball {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #b8c4e8 40%, #6f7ba8);
+  box-shadow: 0 4px 10px rgba(0,0,0,.6);
+  z-index: 1;
+}
+.ball.moved { background: radial-gradient(circle at 35% 30%, #ffffff, #9be7ff 40%, #2f8fbf); }
+
+/* レバーレス(方向もボタン) */
+.dirbtn {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.28);
+  background: rgba(0,0,0,.35);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: #b9c0d4;
+}
+.dirbtn.on { background: #e8f8ff; color: #0b0d16; border-color: #fff; transform: scale(1.06); box-shadow: 0 0 14px rgba(155, 231, 255, .7); }
+
+.btn {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid rgba(255,255,255,.3);
+  background: rgba(0,0,0,.35);
+  display: grid;
+  place-items: center;
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  color: #f4f6fb;
+  transition: transform 40ms linear;
+}
+.btn.on {
+  transform: scale(1.08);
+  color: #0b0d16;
+  border-color: #fff;
+  box-shadow: 0 0 16px rgba(255,255,255,.6);
+}
+/* 押したときの色(.key は入力の履歴)は技の種類で変えるが、白抜き→塗りつぶしの変化と文字で、色を見なくても分かる */
+.btn, .key { --lit: linear-gradient(160deg, #ffffff, #d3dbf2); }
+.btn.medium, .key.medium { --lit: linear-gradient(160deg, #ffe08a, #ffb84d); }
+.btn.light, .key.light { --lit: linear-gradient(160deg, #9be7ff, #4fb7ff); }
+.btn.heavy, .key.heavy { --lit: linear-gradient(160deg, #ffc0b3, #ff8a75); }
+.btn.special, .key.special { --lit: linear-gradient(160deg, #b6f7cb, #5fdc92); }
+.btn.assist, .key.assist { --lit: linear-gradient(160deg, #e6d4ff, #c39bff); }
+.btn.on, .pad .btn.on { background: var(--lit); }
+.btn.extra { border-style: dashed; font-size: 13px; }
+.btn.long { font-size: 11px; letter-spacing: -0.5px; white-space: nowrap; }
+
+/* パッド: 本体の絵(pad.svg)の上に、十字キーとボタンを置く */
+.device.pad { background: url(pad.svg) 0 0 / 360px 172px no-repeat; border-color: transparent; border-radius: 0; box-shadow: none; filter: drop-shadow(0 5px 10px rgba(0, 0, 0, .5)); }
+.pad .btn, .pad .dirbtn { background: #0d101d; border: 1.5px solid #7f8dbf; }
+.pad .btn.extra { border-style: solid; }
+.pad .btn.on, .pad .dirbtn.on { border-color: #fff; }
+.pad .dirbtn { font-size: 14px; color: #dbe2f7; }
+.pad .dirbtn.on { background: #e8f8ff; color: #0b0d16; transform: none; }
+.pad .dirbtn.up { border-radius: 7px 7px 0 0; border-bottom: 0; }
+.pad .dirbtn.down { border-radius: 0 0 7px 7px; border-top: 0; }
+.pad .dirbtn.left { border-radius: 7px 0 0 7px; border-right: 0; }
+.pad .dirbtn.right { border-radius: 0 7px 7px 0; border-left: 0; }
+.pad .at-LT, .pad .at-RT { border-radius: 14px 14px 4px 4px; font-size: 13px; }
+.pad .at-LB { border-radius: 18px 8px 3px 3px; font-size: 13px; }
+.pad .at-RB { border-radius: 8px 18px 3px 3px; font-size: 13px; }
+.pad .at-LT.on, .pad .at-RT.on, .pad .at-LB.on, .pad .at-RB.on { transform: none; }
+/* 押していないときも、枠に色を出す */
+.device .btn.light:not(.on) { border-color: #4fa9e6; }
+.device .btn.medium:not(.on) { border-color: #d9a244; }
+.device .btn.heavy:not(.on) { border-color: #e07865; }
+.device .btn.special:not(.on) { border-color: #4fbd7d; }
+.device .btn.assist:not(.on) { border-color: #a585da; }
+.thumb { position: absolute; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #6d7aa8, #343d61 55%, #1d2338); box-shadow: 0 2px 5px rgba(0, 0, 0, .6), inset 0 0 0 1.5px rgba(255, 255, 255, .22); }

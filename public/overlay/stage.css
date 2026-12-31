@@ -1,0 +1,60 @@
+/* まとめた画面。中の位置は stage.js がレイアウトから決める */
+#canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#canvas .bg { inset: 0; }
+#canvas .glow.g1 { width: 768px; height: 768px; right: -268px; bottom: -194px; }
+#canvas .glow.g2 { width: 576px; height: 576px; left: 576px; top: -384px; }
+.part { position: absolute; border: 0; background: transparent; color-scheme: normal; transform-origin: 0 0; }
+#canvas .frame.game.wide { border: 0; border-radius: 0; }
+#canvas .frame.game.wide::before {
+  inset: 0;
+  padding: 3px 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--accent), rgba(255, 255, 255, 0.2) 40%, rgba(255, 255, 255, 0.2) 60%, var(--accent-2));
+}
+
+/* 見本のときだけ: 配信ソフトが置くものの場所 */
+.slot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font-size: 34px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+  background: linear-gradient(150deg, #2b3f57, #1c2a3c 60%, #31455c);
+}
+.slot.avatar { background: rgba(255, 255, 255, 0.08); border: 2px dashed rgba(255, 255, 255, 0.35); }
+.slot.heart { background: none; border: 2px dashed rgba(255, 255, 255, 0.35); font-size: 20px; }
+
+.slot.scene { background: url("sample-scene.svg") center / cover; }
+.slot.scene.words { background-image: url("sample-rpg.svg"); }
+.slot.scene.tall { background: linear-gradient(90deg, #000 555px, transparent 555px 1365px, #000 1365px), url("sample-scene.svg") center / cover; }
+.slot.blur { filter: blur(26px); clip-path: inset(0); }
+.guard {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 30px;
+  font-weight: 700;
+  text-shadow: 0 0 10px #000, 0 0 4px #000;
+}
+.guard.board { background: #141a2b; }
+.guard b { font-size: 64px; letter-spacing: 0.06em; }
+
+/* ひとことと、隠す箱 */
+.note, .cover {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 16px;
+  overflow: hidden;
+  text-align: center;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.note { z-index: 5; }
+.note.bare { background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 5px #000; }
+.cover { background: repeating-linear-gradient(135deg, #171c2e 0 18px, #1e2540 18px 36px); border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 10px; color: var(--ink-dim); }

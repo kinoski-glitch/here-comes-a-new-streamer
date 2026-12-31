@@ -1,0 +1,25 @@
+{
+  "name": "縦長シューティング(弾幕)",
+  "type": "immersive",
+  "categories": [
+    "Ikaruga",
+    "DoDonPachi Resurrection"
+  ],
+  "horizontal": {
+    "avatar": [1440, 540, 480, 540],
+    "heart": [300, 136, 176, 64],
+    "look": {
+      "chat": {
+        "clear": false,
+        "sec": 0
+      }
+    },
+    "parts": {
+      "clock": [36, 20, 408, 100],
+      "title": [1400, 24, 500, 80],
+      "viewers": [36, 134, 244, 68],
+      "chat": [36, 216, 480, 840],
+      "alerts": [555, 0, 810, 456]
+    }
+  }
+}

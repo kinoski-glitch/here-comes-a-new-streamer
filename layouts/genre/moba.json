@@ -1,0 +1,31 @@
+{
+  "name": "MOBA・対戦ストラテジー",
+  "type": "framed",
+  "categories": [
+    "Dota 2",
+    "Teamfight Tactics",
+    "StarCraft II",
+    "Age of Empires IV"
+  ],
+  "horizontal": {
+    "game": [16, 16, 1616, 909],
+    "avatar": [1654, 756, 248, 300],
+    "heart": [1508, 970, 120, 68],
+    "frames": [
+      [12, 941, 1624, 127],
+      [1648, 12, 260, 1056]
+    ],
+    "parts": {
+      "clock": [24, 954, 408, 100],
+      "title": [448, 964, 740, 80],
+      "viewers": [1204, 964, 287, 80],
+      "chat": [1654, 22, 248, 720],
+      "alerts": [16, 16, 1616, 909]
+    },
+    "afk": {
+      "parts": {
+        "chat": [1654, 22, 248, 1036]
+      }
+    }
+  }
+}

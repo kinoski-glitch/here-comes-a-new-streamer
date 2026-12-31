@@ -1,0 +1,87 @@
+/* オーバーレイ共通の見た目。背景は透明(Streamlabs で下の映像が見えるように) */
+:root {
+  --font: "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --num: "Bahnschrift", "DIN Alternate", "Segoe UI", "Roboto Condensed", var(--font);
+  --ink: #f4f6fb;
+  --ink-dim: #b9c0d4;
+  --panel: rgba(14, 17, 28, 0.78);
+  --panel-strong: rgba(10, 12, 20, 0.92);
+  --line: rgba(255, 255, 255, 0.14);
+  --accent: #5ad7ff;
+  --accent-2: #ff6fae;
+  --good: #7ee08a;
+  --warn: #ffd166;
+  --twitch: #a970ff;
+  --youtube: #ff4e45;
+  --radius: 14px;
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.panel {
+  background: linear-gradient(160deg, rgba(30, 36, 58, 0.86), var(--panel));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
+}
+
+/* 媒体の印。色だけでなく文字と形でも見分けられるようにする */
+.pf {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 5px;
+  border-radius: 6px;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+  vertical-align: 0.12em;
+  color: #fff;
+  white-space: nowrap;
+}
+.pf::before {
+  content: "";
+  width: 0.8em;
+  height: 0.8em;
+  display: inline-block;
+  background: currentColor;
+}
+.pf.twitch { background: rgba(145, 70, 255, 0.85); }
+.pf.twitch::before { clip-path: polygon(0 0, 100% 0, 100% 70%, 70% 100%, 0 100%); }
+.pf.youtube { background: rgba(230, 33, 23, 0.85); }
+.pf.youtube::before { clip-path: polygon(10% 0, 100% 50%, 10% 100%); }
+.pf.x { background: rgba(40, 40, 40, 0.9); border: 1px solid rgba(255,255,255,.4); }
+.pf.x::before { clip-path: polygon(0 0, 20% 0, 100% 100%, 80% 100%); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* 下地を透明にする。ゲームの上でも読めるように、文字をふちどる */
+.clear .panel {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 5px #000, 0 0 10px rgba(0, 0, 0, 0.8);
+}
+.clear .panel::before { display: none; }

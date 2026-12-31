@@ -1,0 +1,11 @@
+{
+  "name": "Apex",
+  "category": "Apex Legends",
+  "exe": [
+    "r5apex.exe",
+    "r5apex_dx12.exe"
+  ],
+  "genre": "fps",
+  "by": "配信者現る！",
+  "checked": null
+}

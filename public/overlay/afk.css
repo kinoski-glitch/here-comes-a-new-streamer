@@ -1,0 +1,94 @@
+/* 離席中の画面。背景と枠は background.css と同じものを使い、ふだんの画面と場所をそろえる。
+   位置は、横は 1920×1080、縦(?layout=vertical)は 1080×1920 の座標を % にしたもの */
+.afk .frame.game {
+  height: calc(1040 / 1080 * 100%);
+  background: radial-gradient(90% 80% at 50% 35%, #1d2446 0%, #0d1020 60%, #080a14 100%);
+}
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.floor {
+  position: absolute;
+  inset: 40% -50% -50%;
+  background-image:
+    linear-gradient(rgba(90, 215, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(90, 215, 255, 0.16) 1px, transparent 1px);
+  background-size: 64px 64px;
+  transform: perspective(900px) rotateX(58deg);
+  animation: floor 18s linear infinite;
+  mask-image: linear-gradient(to top, #000 10%, transparent 75%);
+}
+@keyframes floor { to { background-position: 0 640px, 0 0; } }
+
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 60px 40px;
+  text-align: center;
+}
+.badge {
+  font-family: var(--num);
+  font-weight: 800;
+  font-size: 28px;
+  letter-spacing: 0.5em;
+  padding: 8px 20px 8px 34px;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 99px;
+}
+h1 {
+  margin: 34px 0 14px;
+  font-size: 112px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  background: linear-gradient(90deg, var(--accent), #fff 35%, #fff 65%, var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+p { margin: 0; font-size: 40px; color: var(--ink-dim); font-weight: 700; }
+.count {
+  margin-top: 48px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 24px;
+  padding: 14px 40px;
+  border-radius: 18px;
+  background: rgba(10, 12, 20, 0.6);
+  border: 1px solid var(--line);
+}
+.count .lbl { font-size: 30px; color: var(--ink-dim); font-weight: 700; }
+#countVal { font-family: var(--num); font-size: 84px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.foot {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 32px;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 縦画面。題名は上に別のソースで出るので、ここには出さない */
+.bg.afk.vertical .frame.game { height: calc(820 / 1920 * 100%); }
+.vertical .stage { border-radius: 0; inset: 3px 0; }
+.vertical .center { padding: 0 40px; }
+.vertical h1 { font-size: 104px; }
+.vertical .foot { display: none; }
+
+/* まとめた画面の部品のとき。枠いっぱいに、文だけを出す */
+.bg.afk.only { background: none; }
+.bg.afk.only::before, .only .glow, .only .frame.side, .only .frame.game::before { display: none; }
+.bg.afk.only .frame.game { inset: 0; width: auto; height: auto; border: 0; box-shadow: none; }

@@ -1,0 +1,52 @@
+# テストをして、インストーラーを作り、まっさらな Windows で「古い版を入れる → 動く → 新しくする → 消す」を確かめる。
+# 自分で始めたときだけ動く(GitHub の「Actions」→「build」→「Run workflow」)。できたものは、実行結果のページの下に付く
+name: build
+on: workflow_dispatch
+permissions:
+  contents: read
+env:
+  NODE_VERSION: 26.15.1
+defaults:
+  run:
+    shell: pwsh
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node.js の公式の zip を取ってきて、中身を確かめる
+        run: |
+          $name = "node-v$env:NODE_VERSION-win-x64"
+          $base = "https://nodejs.org/dist/v$env:NODE_VERSION"
+          Invoke-WebRequest "$base/$name.zip" -OutFile "$env:RUNNER_TEMP/node.zip"
+          Invoke-WebRequest "$base/SHASUMS256.txt" -OutFile "$env:RUNNER_TEMP/sums.txt"
+          $line = Get-Content "$env:RUNNER_TEMP/sums.txt" | Where-Object { $_.Trim().EndsWith("  $name.zip") }
+          $want = ("$line" -split ' ')[0]
+          $got = (Get-FileHash "$env:RUNNER_TEMP/node.zip" -Algorithm SHA256).Hash
+          if (-not $want -or $got -ne $want) { throw "Node.js の中身が、公式の控えと合いません" }
+          Expand-Archive "$env:RUNNER_TEMP/node.zip" "$env:RUNNER_TEMP/node"
+          "$env:RUNNER_TEMP/node/$name" >> $env:GITHUB_PATH
+          "NODE_DIR=$env:RUNNER_TEMP/node/$name" >> $env:GITHUB_ENV
+      - name: ffmpeg を入れる(テスト用)
+        run: choco install ffmpeg --no-progress -y | Select-Object -Last 3
+      - name: テスト
+        run: |
+          node --version
+          ffmpeg -version | Select-Object -First 1
+          npm test
+        env:
+          HUB_QUIET: 1
+      - name: インストーラーを作る
+        run: node installer/build.mjs --node $env:NODE_DIR
+      - name: 古い版を入れて、使って、新しい版にして、消す
+        run: |
+          node installer/build.mjs --node $env:NODE_DIR --as 0.0.1 --out dist/old
+          ./installer/check.ps1 (Get-Item dist/*.exe).FullName -Old (Get-Item dist/old/*.exe).FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: dist/*.exe
+          if-no-files-found: error

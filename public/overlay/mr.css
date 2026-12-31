@@ -1,0 +1,64 @@
+body { width: 100vw; height: 100vh; }
+.mr {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 18px;
+}
+.left { display: flex; align-items: baseline; gap: 8px; }
+.lbl {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #0b0d16;
+  background: linear-gradient(90deg, var(--accent), #9be7ff);
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+.val {
+  font-family: var(--num);
+  font-size: 40px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 16px rgba(90,215,255,.35);
+}
+.mid { min-width: 0; }
+.delta {
+  font-family: var(--num);
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.delta.up { color: var(--good); }
+.delta.down { color: #ff8a8a; }
+.chara { font-size: 14px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wl {
+  font-size: 22px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.wl .w { color: var(--good); }
+.wl .l { color: #ff9a9a; }
+.wl small { font-size: 0.6em; margin-left: 1px; color: var(--ink-dim); }
+/* 2行のときは、名前・勝ち・負けの列を上下でそろえる(数は右寄せ) */
+.wl.two { display: grid; grid-template-columns: repeat(5, auto); align-items: baseline; font-size: 19px; line-height: 1.35; }
+.wl.two > div { display: contents; }
+.wl.two .w, .wl.two .l { text-align: right; font-variant-numeric: tabular-nums; }
+.wl.two .l { margin-left: 6px; }
+.wl.two small { font-size: 12px; }
+/* 3けたの数が入るとき */
+.wl.two.long { font-size: 16px; line-height: 1.5; }
+.wl.two.long small { font-size: 11px; }
+.wl.two.long .l { margin-left: 3px; }
+/* 種類の名前を出すとき。色は、ゲームの対戦前の画面(○○ MATCH)に合わせる */
+.wl .of { margin-right: 6px; }
+.wl .ranked { color: #ff7f7a; }
+.wl .casual { color: #f2cf5b; }
+.wl .hub { color: #82b1ff; }
+.named { gap: 10px; padding: 8px 14px; }
+.named .delta { font-size: 18px; }
+.named .chara { font-size: 12px; }

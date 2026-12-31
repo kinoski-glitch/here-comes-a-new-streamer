@@ -1,0 +1,21 @@
+{
+  "name": "レース",
+  "type": "immersive",
+  "categories": [
+    "Gran Turismo 7",
+    "Forza Horizon 5",
+    "Mario Kart World",
+    "Assetto Corsa"
+  ],
+  "horizontal": {
+    "avatar": [1620, 220, 300, 300],
+    "look": {
+      "chat": {
+        "size": 22
+      }
+    },
+    "parts": {
+      "chat": [20, 220, 380, 420]
+    }
+  }
+}

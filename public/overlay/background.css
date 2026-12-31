@@ -1,0 +1,91 @@
+body { width: 100vw; height: 100vh; }
+.bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 60% at 85% 10%, rgba(255, 79, 160, 0.16), transparent 60%),
+    radial-gradient(60% 70% at 0% 100%, rgba(45, 108, 255, 0.2), transparent 60%),
+    linear-gradient(160deg, #12152a, #090b15 60%, #06070d);
+}
+.bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(120deg, transparent 20%, #000 60%, transparent 95%);
+  animation: dots 40s linear infinite;
+}
+@keyframes dots { to { background-position: 220px 220px; } }
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.35;
+  animation: float 26s ease-in-out infinite alternate;
+}
+.g1 { width: 40vw; height: 40vw; right: -14vw; bottom: -18vw; background: #24d7c4; }
+.g2 { width: 30vw; height: 30vw; left: 30vw; top: -20vw; background: #6c5cff; animation-duration: 33s; }
+@keyframes float { to { transform: translate(-4vw, 3vh) scale(1.1); } }
+.calm .bg::before, .calm .glow { animation: none; }
+
+/* 枠(位置は 1920×1080 の座標を % にしたもの) */
+.frame {
+  position: absolute;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4), 0 10px 40px rgba(0, 0, 0, 0.45);
+}
+.frame.game {
+  left: calc(20 / 1920 * 100%);
+  top: calc(20 / 1080 * 100%);
+  width: calc(1448 / 1920 * 100%);
+  height: calc(818 / 1080 * 100%);
+  background: #000;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.frame.game::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 17px;
+  padding: 2px;
+  background: linear-gradient(120deg, var(--accent), transparent 30%, transparent 70%, var(--accent-2));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.frame.band {
+  left: calc(20 / 1920 * 100%);
+  top: calc(854 / 1080 * 100%);
+  width: calc(1448 / 1920 * 100%);
+  height: calc(206 / 1080 * 100%);
+}
+.frame.side {
+  left: calc(1484 / 1920 * 100%);
+  top: calc(20 / 1080 * 100%);
+  width: calc(416 / 1920 * 100%);
+  height: calc(1040 / 1080 * 100%);
+  background: rgba(255, 255, 255, 0.02);
+}
+.bg.full .frame { display: none; }
+
+/* 縦画面(位置は 1080×1920 の座標を % にしたもの)。ゲーム画面は横幅いっぱいなので、上下の線だけ */
+.bg.vertical .frame.band, .bg.vertical .frame.side { display: none; }
+.bg.vertical .frame.game {
+  left: 0;
+  width: 100%;
+  top: calc(345 / 1920 * 100%);
+  height: calc(614 / 1920 * 100%);
+  border: 0;
+  border-radius: 0;
+}
+.bg.vertical .frame.game::before {
+  inset: 0;
+  padding: 3px 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--accent), rgba(255, 255, 255, 0.2) 40%, rgba(255, 255, 255, 0.2) 60%, var(--accent-2));
+}

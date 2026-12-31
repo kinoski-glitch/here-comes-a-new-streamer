@@ -1,0 +1,10 @@
+{
+  "name": "CS2",
+  "category": "Counter-Strike",
+  "exe": [
+    "cs2.exe"
+  ],
+  "genre": "fps",
+  "by": "配信者現る！",
+  "checked": null
+}

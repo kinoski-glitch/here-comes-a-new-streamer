@@ -63,11 +63,14 @@ const SECRET_INPUTS = {
   },
 };
 
-export function registerApi({ srv, config, bus, control, scene, trial, studio, twitch, youtube, youtubeLive, x, discord, tts, alerts, analyzer, sessions, matches, scenes, videos, load, lag, speed, driverErrors, launcher, layouts, games, guide, home, port }) {
+export function registerApi({ srv, config, bus, control, scene, trial, studio, twitch, youtube, youtubeLive, x, discord, tts, alerts, analyzer, sessions, matches, scenes, videos, load, lag, speed, driverErrors, launcher, layouts, games, guide, reporter, home, port }) {
   const { route, prefixRoute } = srv;
   const s = () => config.settings;
 
   const gameLists = () => ({ mine: games.mine, known: builtinGames(), genres: layouts.list().genres.map(({ id, name }) => ({ id, name })) });
+
+  // 困ったときの情報。見せるだけで、どこにも送らない
+  route('GET', '/api/report', async () => ({ text: await reporter.text() }));
 
   // ---- 状態と設定 ----
   route('GET', '/api/state', () => ({

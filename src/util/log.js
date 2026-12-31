@@ -5,6 +5,9 @@ import { EventEmitter } from 'node:events';
 export const logEvents = new EventEmitter();
 const recent = [];
 const MAX_RECENT = 300;
+const LEVEL = { info: '情報', warn: '注意', error: 'エラー' };
+
+export const logLine = (entry) => `[${new Date(entry.time).toTimeString().slice(0, 8)}] ${LEVEL[entry.level]} ${entry.scope}: ${entry.message}${entry.extra !== undefined ? ` (${typeof entry.extra === 'string' ? entry.extra : JSON.stringify(entry.extra)})` : ''}`;
 
 function write(level, scope, message, extra) {
   const entry = {
@@ -16,14 +19,15 @@ function write(level, scope, message, extra) {
   if (extra !== undefined) entry.extra = extra instanceof Error ? extra.message : extra;
   recent.push(entry);
   if (recent.length > MAX_RECENT) recent.shift();
-  const line = `[${new Date(entry.time).toTimeString().slice(0, 8)}] ${level === 'error' ? 'エラー' : level === 'warn' ? '注意' : '情報'} ${scope}: ${entry.message}` +
-    (entry.extra !== undefined ? ` (${typeof entry.extra === 'string' ? entry.extra : JSON.stringify(entry.extra)})` : '');
+  const line = logLine(entry);
   if (!process.env.HUB_QUIET) {
     if (level === 'error') console.error(line);
     else if (level === 'warn') console.warn(line);
     else console.log(line);
   }
-  logEvents.emit('log', entry);
+  // プログラムのどこで起きたか。画面には出さず、ファイルにだけ残す
+  const stack = level === 'error' && extra instanceof Error ? String(extra.stack || '').split('\n').slice(1, 6).join('\n') : '';
+  logEvents.emit('log', entry, stack);
 }
 
 export function createLogger(scope) {

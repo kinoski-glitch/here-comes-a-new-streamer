@@ -14,6 +14,7 @@ import { initLoad } from './load.js';
 import { initAnalysis } from './analysis.js';
 import { initVideos } from './videos.js';
 import { initLinks } from './links.js';
+import { initReport } from './report.js';
 import { initPaid } from './paid.js';
 import { initAi } from './ai.js';
 import { firstPage, initGuide } from './guide.js';
@@ -54,6 +55,7 @@ async function start() {
   initAnalysis();
   initVideos();
   initLinks(first.logs || []);
+  initReport(first.homepage);
 
   on('settings', () => {
     fillBoundInputs();

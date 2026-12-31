@@ -42,6 +42,8 @@ import { driverErrors } from './pc/driver.js';
 import { Analyzer } from './analysis/analyze.js';
 import { aiOf, isFree } from './analysis/ai.js';
 import { createLogger, logEvents } from './util/log.js';
+import { guard, LogFile } from './util/logfile.js';
+import { Reporter } from './report.js';
 import { VideoStore } from './videos/store.js';
 import { Uploader } from './videos/uploader.js';
 import { Editor } from './videos/editor.js';
@@ -90,6 +92,7 @@ export async function startHub(options = {}) {
     config.saveSettings = () => {}; // お試しで変えたものを、本物の設定に残さない
     config.saveSecrets = () => {};
   }
+  const logFile = options.demo ? null : new LogFile({ dir: path.join(dataDir, 'logs'), secrets: () => Object.values(config.secrets) }).start();
   const port = options.port || config.settings.server.port;
   const bus = new Bus();
   const sessions = new Sessions(dataDir);
@@ -227,8 +230,9 @@ export async function startHub(options = {}) {
   };
 
   const guide = new Guide({ config, recordDirs, ...(options.guide || {}) });
+  const reporter = new Reporter({ config, bus, studio, software, guide, installed: options.tray === true, ...(options.report || {}) });
   const srv = createServer({ config, bus, port, onPhone: () => options.onPhone?.() });
-  registerApi({ srv, config, bus, control, scene: () => sceneBuilders[software.id], trial, studio, twitch, youtube, youtubeLive, x, discord, tts, alerts, analyzer, sessions, matches, scenes, videos, load, lag, speed, driverErrors: options.driverErrors || (options.demo ? demoDriverErrors(load) : driverErrors), launcher, layouts, games, guide, home: () => (options.demo ? demoHome() : homeView({ sessions, matches, videos: store, scenes })), port });
+  registerApi({ srv, config, bus, control, scene: () => sceneBuilders[software.id], trial, studio, twitch, youtube, youtubeLive, x, discord, tts, alerts, analyzer, sessions, matches, scenes, videos, load, lag, speed, driverErrors: options.driverErrors || (options.demo ? demoDriverErrors(load) : driverErrors), launcher, layouts, games, guide, reporter, home: () => (options.demo ? demoHome() : homeView({ sessions, matches, videos: store, scenes })), port });
   await srv.listen();
 
   tts.publishState();
@@ -296,6 +300,7 @@ export async function startHub(options = {}) {
       await editor.close();
       bus.close();
       await srv.close();
+      logFile?.close();
     },
   };
 }
@@ -340,22 +345,32 @@ if (isMain) {
   checkNode();
   useFfmpeg();
   const args = parseArgs(process.argv.slice(2));
-  startHub({ demo: args.demo, prepare: args.prepare, port: args.port, dataDir: args.dataDir, onPhone: () => args.tray && console.log('@phone opened') })
+  let give = () => process.exit(1); // 起動しきる前は、片づけるものがない
+  const caught = guard({ log, give: () => give() });
+  process.on('uncaughtException', caught);
+  process.on('unhandledRejection', caught);
+  // 起動役や黒い画面がなくなると、書きこみが失敗する。そのエラーでは騒がない
+  for (const s of [process.stdout, process.stderr]) s.on('error', () => {});
+  startHub({ tray: args.tray, demo: args.demo, prepare: args.prepare, port: args.port, dataDir: args.dataDir, onPhone: () => args.tray && console.log('@phone opened') })
     .then((hub) => {
       log.info(`操作パネル: ${hub.url}${args.demo ? '(お試しモード: 本物の配信には つながりません)' : ''}`);
       if (args.tray) console.log(`@ready ${hub.url}`);
       else log.info('この黒い画面は、配信が終わるまで閉じないでください');
       if (args.open) openBrowser(hub.url);
       let stopping = false;
-      const stop = () => {
+      const stop = (code = 0) => {
         if (stopping) return;
         stopping = true;
         log.info('終了します');
-        hub.close().finally(() => process.exit(0));
+        hub.close().finally(() => process.exit(code));
       };
-      process.on('SIGINT', stop);
-      process.on('SIGTERM', stop);
-      if (args.tray) listenTray(hub, stop);
+      give = () => {
+        setTimeout(() => process.exit(1), 10000).unref(); // 片づけでつまずいても、終わる
+        stop(1);
+      };
+      process.on('SIGINT', () => stop());
+      process.on('SIGTERM', () => stop());
+      if (args.tray) listenTray(hub, () => stop());
     })
     .catch((err) => {
       if (args.tray && err.code === 'EADDRINUSE') console.log('@inuse');

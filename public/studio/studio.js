@@ -1,6 +1,7 @@
 // 配信の画面。ゲーム・カメラ・オーバーレイを重ね、自分のページを取りこんで圧縮し、このツールに渡す。
 // 送る・録画するのはこのツールの側(src/studio/studio.js)。
 import { Face } from './face.js';
+import { learnBase, Ways } from './encoder.js';
 
 const $ = (s) => document.querySelector(s);
 const token = $('meta[name="hub-token"]').content;
@@ -14,6 +15,9 @@ const HOLD_US = 60000; // 届くのがおくれているだけかもしれない
 let view = null;
 let ready = false;
 let error = null;
+let step = 'start'; // 準備のどこにいるか。start / game(窓を取りこむ) / pick(選ぶのを待つ) / self(重ねた画面を取りこむ) / press(押すのを待つ) / ready
+let stepWhy = null; // 前の段階でつまずいたわけ
+let jam = null; // 圧縮が動いていないわけ。動き出したら消す
 let offline = null; // このツールに断られた理由
 let gameStream = null;
 let noGame = false;
@@ -282,8 +286,12 @@ const base64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf.buffer ||
 function videoConfig(q) {
   return { codec: q.height > 720 ? 'avc1.64002a' : 'avc1.640020', width: q.width, height: q.height, bitrate: q.videoKbps * 1000, framerate: q.fps, latencyMode: 'realtime', bitrateMode: 'constant', avc: { format: 'avc' } };
 }
+const SILENT_MS = 3000; // 絵を渡してから、これだけたっても何も出てこなければ、失敗とみる
+const ways = new Ways();
+let restUntil = 0;
+let work = { frames: 0, drops: 0 }; // 前に伝えてから、圧縮したコマと、間に合わずに捨てたコマ
 async function pickConfig(q) {
-  for (const hardwareAcceleration of ['prefer-hardware', 'no-preference']) {
+  for (const hardwareAcceleration of ways.left) {
     const c = { ...videoConfig(q), hardwareAcceleration };
     if ((await VideoEncoder.isConfigSupported(c)).supported) return c;
   }
@@ -291,7 +299,11 @@ async function pickConfig(q) {
 }
 
 async function encode(v) {
-  if (!v.encode) return stopEncode();
+  if (!v.encode) {
+    [jam, restUntil] = [null, 0];
+    return stopEncode();
+  }
+  if (!job && performance.now() < restUntil) return;
   const size = `${v.quality.width}x${v.quality.height}@${v.quality.fps}`;
   if (job?.size === size) {
     if (job.kbps !== v.quality.videoKbps && job.video) {
@@ -302,9 +314,20 @@ async function encode(v) {
   }
   stopEncode();
   const mine = (job = { size, kbps: v.quality.videoKbps, head: null, heads: {} });
-  const config = await pickConfig(v.quality);
+  const again = (message, wait) => {
+    if (job !== mine) return;
+    stopEncode();
+    jam = message;
+    beat();
+    restUntil = performance.now() + wait;
+    setTimeout(() => !job && view?.encode && encode(view), wait + 20);
+  };
+  const config = await pickConfig(v.quality).catch((e) => {
+    again(`映像を圧縮できません(${e.message})`, ways.none());
+  });
   if (job !== mine) return;
   mine.config = config;
+  const born = performance.now();
   const head = (key, meta) => {
     const d = meta?.decoderConfig?.description;
     if (!d) return;
@@ -315,15 +338,16 @@ async function encode(v) {
     mine.head = 'sending';
     post('/api/studio/head', { session, ...mine.heads }).then(() => {
       mine.head = 'sent';
+      jam = null;
     }, (e) => fail(e.message));
   };
-  const broken = (e) => {
-    if (job !== mine) return;
-    stopEncode();
-    fail(`圧縮が止まりました(${e.message})`);
-    setTimeout(() => view?.encode && encode(view), 1000);
+  const broken = (e) => again(`圧縮が止まりました(${e.message})`, 1000);
+  const videoBroken = (e) => job === mine && again(`圧縮が止まりました(${e.message})`, ways.fail(config.hardwareAcceleration, performance.now() - born));
+  mine.silent = () => {
+    mine.silent = null; // 1回だけ
+    setTimeout(() => !mine.heads.avcC && videoBroken(new Error('映像が出てきません')), SILENT_MS);
   };
-  mine.video = new VideoEncoder({ output: (c, m) => (head('avcC', m), pack('v', c, c.timestamp)), error: broken });
+  mine.video = new VideoEncoder({ output: (c, m) => (head('avcC', m), pack('v', c, c.timestamp)), error: videoBroken });
   mine.video.configure(config);
   mine.audio = new AudioEncoder({ output: (c, m) => (head('asc', m), pack('a', c, c.timestamp)), error: broken });
   mine.audio.configure({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 });
@@ -346,7 +370,7 @@ async function readVideo(mine, q) {
   (mine.tracks ??= []).push(track);
   await track.applyConstraints({ width: q.width, height: q.height, frameRate: q.fps }).catch(() => {});
   const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
-  let base = null;
+  const baseOf = learnBase(clock);
   let lastKey = -Infinity;
   let last = null; // 最後に送ったコマの時刻
   let held = null; // 最後のコマ。画面が止まっているあいだ、くり返して送る
@@ -356,6 +380,8 @@ async function readVideo(mine, q) {
     if (keyFrame) lastKey = last;
     forceKey = false;
     mine.video.encode(frame, { keyFrame });
+    mine.silent?.();
+    work.frames += 1;
   };
   // 画面が変わらないと、新しいコマは届かない。間があくと、見る側で止まることがある
   const repeat = setInterval(() => {
@@ -368,9 +394,15 @@ async function readVideo(mine, q) {
     while (job === mine) {
       const { value, done } = await reader.read();
       if (done) break;
-      base ??= clock() - value.timestamp;
+      const base = baseOf(value.timestamp);
+      if (base === null) {
+        value.close();
+        continue;
+      }
       const ts = Math.round(base + value.timestamp);
-      if (job !== mine || mine.video.encodeQueueSize > 6 || (last !== null && ts <= last)) {
+      const late = job === mine && mine.video.encodeQueueSize > 6;
+      if (late) work.drops += 1;
+      if (job !== mine || late || (last !== null && ts <= last)) {
         value.close();
         continue;
       }
@@ -387,15 +419,17 @@ async function readVideo(mine, q) {
 }
 
 async function readAudio(mine) {
+  const delay = (view.audioDelayMs || 0) * 1000;
   const track = out.stream.getAudioTracks()[0].clone();
   (mine.tracks ??= []).push(track);
   const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
-  let base = null;
+  const baseOf = learnBase(clock);
   while (job === mine) {
     const { value, done } = await reader.read();
     if (done) break;
-    if (job === mine) {
-      base ??= clock() - value.timestamp + (view.audioDelayMs || 0) * 1000;
+    const learned = baseOf(value.timestamp);
+    if (job === mine && learned !== null) {
+      const base = learned + delay;
       const planes = new Float32Array(value.numberOfFrames * 2);
       for (const p of [0, 1]) value.copyTo(planes.subarray(value.numberOfFrames * p, value.numberOfFrames * (p + 1)), { planeIndex: Math.min(p, value.numberOfChannels - 1), format: 'f32-planar' });
       const data = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: value.numberOfFrames, numberOfChannels: 2, timestamp: Math.round(base + value.timestamp), data: planes });
@@ -431,40 +465,48 @@ const captureSelf = () => navigator.mediaDevices.getDisplayMedia({
   video: { frameRate: view.quality.fps, width: 1920, height: 1080, cursor: 'never' }, preferCurrentTab: true, selfBrowserSurface: 'include', audio: false,
 });
 
+const why = (e) => {
+  stepWhy = `${step}: ${e.name} ${e.message}`;
+};
 async function begin() {
   if (view.game) {
-    try {
-      await captureGame();
-    } catch {
-      // 選んでおいた窓が見つからなかった
-    }
+    step = 'game';
+    await captureGame().catch(why); // 選んでおいた窓が見つからないことがある
   }
   while (!gameStream && !noGame) {
     setup('何を映しますか?', '「映す画面を選ぶ」を押すと、開いている窓の一覧が出ます。ゲームの窓を選んで「共有」を押してください。', 'btnPick', 'btnNoGame');
+    step = 'pick';
     beat();
     if ((await pressed('btnPick', 'btnNoGame')) === 'btnNoGame') noGame = true;
-    else await captureGame().catch(() => {});
+    else await captureGame().catch(why);
   }
   for (;;) {
     try {
+      step = 'self';
       own = await captureSelf();
       break;
-    } catch {
+    } catch (e) {
+      why(e);
       setup('あと1回押してください', '「映す画面を選ぶ」を押すと始まります。', 'btnPick');
+      step = 'press';
+      beat();
       await pressed('btnPick');
     }
   }
   $('#setup').hidden = true;
   own.getVideoTracks()[0].addEventListener('ended', () => location.reload());
   ready = true;
+  step = 'ready';
   error = null;
   apply(await beat());
 }
 
 async function beat() {
+  const done = work;
+  work = { frames: 0, drops: 0 };
   try {
     const v = await post('/api/studio/hello', {
-      ready, video: Boolean(gameStream), mic: Boolean(mic), micAsk, camera: face.on, cameraNote, error, blur: blurDone, ...devices, level: { mic: micLevel(), game: gameLevel() },
+      ready, step, stepWhy, video: Boolean(gameStream), mic: Boolean(mic), micAsk, camera: face.on, cameraNote, error: error || jam, blur: blurDone, work: { ...done, way: job?.head === 'sent' ? job.config.hardwareAcceleration : null }, ...devices, level: { mic: micLevel(), game: gameLevel() },
     });
     return v;
   } catch (e) {

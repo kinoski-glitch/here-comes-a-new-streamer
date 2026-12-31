@@ -44,6 +44,7 @@ function readyText() {
   const p = now.page;
   if (p?.error) return `▲ ${p.error}`;
   if (now.ready && p) return `● 準備ができました。${p.video ? `映しているもの: ${now.game?.title || '選んだ画面'}` : 'ゲームは映していません'}`;
+  if (now.open && ['pick', 'press'].includes(p?.step)) return '▲ PC の「配信の画面」で止まっています。「映す画面を選ぶ」を押して、映すものを選んでください';
   if (noGame) return '▲ 動いているゲームが見つかりませんでした。配信の画面で選ぶか、「映す窓を自分で選ぶ」を押してください';
   if (now.open) return '◇ 配信の画面で準備しています。マイクを使ってよいか聞かれたら「許可」を押してください';
   if (now.closed) return `○ 配信の画面が閉じられたので、${now.closed === 'stream' ? '配信を止めました' : '録画を止めて保存しました'}`;
@@ -78,6 +79,9 @@ function render() {
   $('#btnStudioStream').hidden = only;
   const rows = now.outs.map((o) => outRow(o));
   if (now.stream && now.rate < 1) rows.push(`▲ 回線に合わせて、画質を ${Math.round(now.rate * 100)}% に下げています`);
+  if (now.heavy) rows.push(wording('▲ PC が追いつかず、映像のコマが減っています。「配信ソフト・送り先」の「画質と録画」で、画質を1つ下げてください'));
+  if (now.diskMinutes !== null) rows.push(`▲ 録画先のディスクの空きが、あと約 ${now.diskMinutes} 分ぶんです`);
+  if (now.recordNote) rows.push(`▲ ${now.recordNote}${now.stream ? '(配信は続いています)' : ''}`);
   $('#stOuts').replaceChildren(...rows.map((x) => el('li', {}, x)));
   for (const n of $$('[data-out]')) {
     const o = now.outs.find((x) => x.id === n.dataset.out);

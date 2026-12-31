@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findBack } from '../public/studio/face.js';
+import { learnBase, Ways } from '../public/studio/encoder.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -189,7 +190,7 @@ test('ブラウザ: Edge を先に探し、専用のプロフィールで開く'
 
 const SF6 = { pid: 10, exe: 'StreetFighter6.exe', title: 'Street Fighter 6' };
 const WINDOWS = [SF6, { pid: 20, exe: 'Other.exe', title: 'ほか' }];
-async function setup(t, { studio = {}, secrets = {}, twitchKey = async () => 'good-key', twitchTitle, timing = {} } = {}) {
+async function setup(t, { studio = {}, secrets = {}, twitchKey = async () => 'good-key', twitchTitle, timing = {}, freeBytes = async () => 1e12 } = {}) {
   const site = await new FakeRtmp().start();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-studio-'));
   const bus = new Bus();
@@ -204,7 +205,7 @@ async function setup(t, { studio = {}, secrets = {}, twitchKey = async () => 'go
   const s = new StudioSoftware({
     config: { settings, getSecret: (k) => ({ secondStreamKey: 'good-key', ...secrets })[k] || '' }, bus, port: 8910, dataDir: dir, twitchKey, twitchTitle,
     layout: () => ({ game: [0, 0, 1920, 1080], avatar: null, cut: false }),
-    tools: { listWindows: async () => WINDOWS, openBrowser: (o) => (opened.push(o), windows.push(kid()), windows.at(-1)), appAudio: (pid) => Object.assign(kid(), { pid }), minimize: async () => {}, ask: (o) => (asks.push(Object.assign(kid(), o)), asks.at(-1)), padInput: () => (pads.push(kid()), pads.at(-1)), now: () => clock.now },
+    tools: { freeBytes, listWindows: async () => WINDOWS, openBrowser: (o) => (opened.push(o), windows.push(kid()), windows.at(-1)), appAudio: (pid) => Object.assign(kid(), { pid }), minimize: async () => {}, ask: (o) => (asks.push(Object.assign(kid(), o)), asks.at(-1)), padInput: () => (pads.push(kid()), pads.at(-1)), now: () => clock.now },
     timing: { checkMs: 1e6, configMs: 200, blurMs: 200, shotMs: 50, ...timing },
   });
   const seen = { status: 0, recorded: [], events: [] };
@@ -688,4 +689,99 @@ test('背景を消す「自動」: ふちからつながった1色と、囲ま�
   assert.ok(!at(63, 32) && !at(73, 44) && !at(55, 25));
   for (let i = 0; i < w * h; i++) px.set([i % 256, (i * 7) % 256, (i * 13) % 256], i * 4);
   assert.equal(findBack(px, w, h), null, '部屋を映すふつうのカメラは、そのまま');
+});
+
+test('圧縮のしかた: すぐ止まったやり方は飛ばして次へ。長く動いていたら同じやり方で。全部だめなら、休んではじめから', () => {
+  const w = new Ways();
+  assert.equal(w.left[0], 'prefer-hardware');
+  assert.equal(w.fail('prefer-hardware', 60000), 1000);
+  assert.equal(w.left[0], 'prefer-hardware', '長く動いていた');
+  assert.equal(w.fail('prefer-hardware', 50), 100);
+  assert.deepEqual(w.left, ['no-preference', 'prefer-software']);
+  w.fail('no-preference', 50);
+  assert.equal(w.fail('prefer-software', 50), 5000);
+  assert.equal(w.left.length, 3);
+});
+
+test('時刻合わせ: はじめに古い絵が届いても、いちばん遅れずに届いたものを基準にする', () => {
+  let now = 10_000_000;
+  const base = learnBase(() => now);
+  const shot = 9_750_000 - 3_000_000; // 0.25 秒前の絵。届くほうの時計は、手もとより 3 秒遅い
+  assert.equal(base(shot), null);
+  now += 250_000;
+  assert.equal(base(now - 5_000 - 3_000_000), null); // 5 ミリ秒で届いた
+  now += 400_000;
+  const learned = base(now - 90_000 - 3_000_000); // 覚え終わったあとの遅れでは、動かさない
+  assert.equal(learned, 3_005_000);
+  now += 1_000_000;
+  assert.equal(base(now - 1_000 - 3_000_000), learned);
+  // 0.6 秒のあいだ何も届かなくても、次の1枚から始められる
+  const late = learnBase(() => now);
+  now += 5_000_000;
+  assert.equal(late(now - 7_000), 7_000);
+});
+
+test('PC が追いつかないとき: 捨てたコマが多ければ伝え、落ち着いたら消す', async (t) => {
+  const { s, clock, head } = await setup(t);
+  s.hello({ ready: true });
+  const going = s.startRecord();
+  head();
+  await going;
+  const beat = (frames, drops) => {
+    clock.now += 2000;
+    s.hello({ ready: true, work: { frames, drops, way: 'prefer-software' } });
+    return s.state().heavy;
+  };
+  assert.equal(beat(30, 30), false, '数が少ないうちは決めない');
+  assert.equal(beat(90, 30), true);
+  assert.equal(s.state().way, 'prefer-software');
+  for (let i = 0; i < 4; i++) beat(120, 0);
+  assert.equal(beat(120, 0), false);
+  s.hello({ ready: true, work: { frames: 'x', drops: -5, way: '<b>' } }); // おかしな形でも、こわれない
+  assert.equal(s.state().way, null);
+  s.hello({ ready: true, work: null });
+});
+
+test('録画先の空き: 少なければ始めない。録画中になくなりそうなら、録画だけを止めて保存する', async (t) => {
+  let free = 100e6;
+  const { s, seen, clock, head } = await setup(t, { freeBytes: async () => free });
+  s.hello({ ready: true });
+  await assert.rejects(s.startRecord(), /空きがほとんどありません/);
+  assert.equal(s.view().encode, false);
+
+  free = 1e12;
+  const going = s.startStream();
+  head();
+  await going;
+  await waitFor(() => s.outs[0].state === 'live');
+  s.push(pack('v', true, 1e6, Buffer.alloc(100)));
+  assert.equal(s.state().diskMinutes, null, '十分あるときは出さない');
+  free = 762e6; // 残り 462 MB = 6160kbps で 10 分
+  clock.now += 11000;
+  s.check();
+  await waitFor(() => s.state().diskMinutes === 10);
+  free = 200e6;
+  clock.now += 11000;
+  const before = seen.status;
+  s.check();
+  await waitFor(() => !s.state().record);
+  assert.match(s.state().recordNote, /保存しました/);
+  assert.equal(seen.recorded.length, 1);
+  assert.ok(seen.status > before, '録画が止まったことを、ほかの画面にも伝える');
+  assert.equal(s.state().stream, true, '配信は続ける');
+});
+
+test('録画を書けなくなったら、そこまでで止めて、わけを出す', async (t) => {
+  const { s, seen, head } = await setup(t);
+  s.hello({ ready: true });
+  const going = s.startRecord();
+  head();
+  await going;
+  s.push(pack('v', true, 1e6, Buffer.alloc(100)));
+  s.push(pack('v', true, 3e6, Buffer.alloc(100)));
+  s.writer.write = () => { throw new Error('ENOSPC'); };
+  s.push(pack('v', false, 3.1e6, Buffer.alloc(100)));
+  assert.equal(s.state().record, false);
+  assert.match(s.state().recordNote, /空きを確かめて/);
+  assert.equal(seen.recorded.length, 1);
 });

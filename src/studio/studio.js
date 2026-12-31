@@ -34,6 +34,13 @@ const SOUNDS = [
 ];
 const TIMING = { lostMs: 10000, blurMs: 2000, configMs: 8000, checkMs: 1000, audioRetryMs: 5000, againMs: 30000, adaptMs: 5000, followMs: 5000, closeAgainMs: 60000, readyMs: 25000, pickMs: 120000, micMs: 4000, liveMs: 18000, stepMs: 200, shotMs: 1000 };
 const FOLLOW_TRIES = 24; // ゲームを始めてから窓が出るまで、5秒おきに2分ほど待つ
+const WAYS = ['prefer-hardware', 'no-preference', 'prefer-software']; // 圧縮のしかた(public/studio/studio.js)
+const STEPS = ['start', 'game', 'pick', 'self', 'press', 'ready']; // 準備のどこにいるか(public/studio/studio.js)
+const WORK_MS = 10000; // PC が追いついているかは、この間のコマで見る
+const HEAVY = 0.05; // 捨てたコマが、これをこえたら「追いついていない」
+const HEAVY_MIN = 100; // 数が少ないうちは決めない
+const MB = 1e6;
+const DISK = { startMB: 500, stopMB: 300, tellMin: 60, everyMs: 10000 };
 const PREVIEW_MS = 5000; // パネルが見なくなってから、小窓の絵を止めるまで
 const PREVIEW_MAX = 400000;
 const LIMIT = 256; // 1回に届く、映像と音の数の上限
@@ -60,6 +67,9 @@ export function readPackets(buf) {
   return out;
 }
 
+// 書きこめる残りのバイト数。わからなければ null(そのまま録る)
+const freeBytes = (dir) => fs.promises.statfs(dir).then((s) => s.bavail * s.bsize, () => null);
+
 export class StudioSoftware extends EventEmitter {
   id = 'studio';
   name = 'かんたん配信';
@@ -69,7 +79,7 @@ export class StudioSoftware extends EventEmitter {
   constructor({ config, bus, port, dataDir, twitchKey, twitchTitle = async () => {}, layout, tools = {}, connect, timing = {} }) {
     super();
     Object.assign(this, { config, bus, port, dataDir, twitchKey, twitchTitle, layout, connect });
-    this.tools = { openBrowser, ask, listWindows, appAudio, padInput, minimize, now: () => Date.now(), ...tools };
+    this.tools = { openBrowser, ask, listWindows, appAudio, padInput, minimize, freeBytes, now: () => Date.now(), ...tools };
     this.timing = { ...TIMING, ...timing };
     this.scene = 'main';
     this.muted = { mic: false, game: false };
@@ -89,6 +99,10 @@ export class StudioSoftware extends EventEmitter {
     this.greeted = false; // いまの窓から、もう返事が届いたか
     this.keptAt = -Infinity; // 配信中に × で閉じられて、開き直した時刻
     this.closed = null; // × で閉じられて止めたもの(stream / record)。パネルに出す
+    this.works = []; // 圧縮のようす { at, frames, drops }
+    this.way = null; // いまの圧縮のしかた
+    this.disk = { at: 0, minutes: null }; // 録画先に、あと何分ぶん入るか
+    this.recordNote = null; // 録画が途中で止まったわけ。次に録るまで出す
   }
 
   get s() {
@@ -369,6 +383,8 @@ export class StudioSoftware extends EventEmitter {
     const was = this.page;
     const page = {
       ready: info.ready === true,
+      step: STEPS.includes(info.step) ? info.step : null,
+      stepWhy: typeof info.stepWhy === 'string' ? info.stepWhy.slice(0, 200) : null,
       video: info.video === true,
       mic: info.mic === true,
       micAsk: info.micAsk === true,
@@ -387,14 +403,27 @@ export class StudioSoftware extends EventEmitter {
       this.blurred = info.blur === true;
       this.emit('blur');
     }
+    this.noteWork(info.work || {});
     if (this.page.ready) this.again = null;
     if (this.page.ready && !this.connected) {
       this.connected = true;
       this.emit('connected');
     }
+    if (page.stepWhy && page.stepWhy !== was?.stepWhy) log.warn('画面を取りこめませんでした', page.stepWhy);
     if (this.page.error && this.page.error !== was?.error) log.warn('配信の画面', this.page.error);
     this.tell();
     return this.view();
+  }
+
+  noteWork({ frames, drops, way }) {
+    this.way = WAYS.includes(way) ? way : null;
+    const now = this.tools.now();
+    const count = (v) => (Number.isFinite(v) ? Math.min(1000, Math.max(0, v)) : 0);
+    this.works = [...this.works, { at: now, frames: count(frames), drops: count(drops) }].filter((w) => now - w.at < WORK_MS);
+    const was = this.heavy;
+    const [done, lost] = ['frames', 'drops'].map((k) => this.works.reduce((n, w) => n + w[k], 0));
+    this.heavy = done + lost >= HEAVY_MIN && lost / (done + lost) > HEAVY;
+    if (this.heavy && !was) log.warn(`PC が追いつかず、映像のコマが減っています(${this.s.quality}、${this.way || '準備中'}。10秒で ${lost} コマ)`);
   }
 
   tell() {
@@ -406,7 +435,7 @@ export class StudioSoftware extends EventEmitter {
       open: Boolean(this.page), closed: this.closed, ready: this.connected, page: this.page, game: this.target ? { exe: this.target.exe, title: this.target.title } : null,
       sound: this.soundAt ? this.tools.now() - this.soundAt < 3000 : false,
       stream: this.want.stream, record: Boolean(this.writer), file: this.writer?.file || null, seconds: Math.round(this.writer?.seconds || 0),
-      outs: this.outs.length ? this.outs.map((o) => o.view()) : this.past, rate: this.rate, recordDir: this.s.recordDir || defaultRecordDir(),
+      outs: this.outs.length ? this.outs.map((o) => o.view()) : this.past, rate: this.rate, heavy: Boolean(this.heavy) && (this.want.stream || this.want.record), way: this.way, diskMinutes: this.writer && this.disk.minutes !== null && this.disk.minutes < DISK.tellMin ? this.disk.minutes : null, recordNote: this.recordNote, recordDir: this.s.recordDir || defaultRecordDir(),
       quality: Object.entries(QUALITY).map(([id, q]) => ({ id, name: q.name })),
     };
   }
@@ -421,6 +450,7 @@ export class StudioSoftware extends EventEmitter {
       else this.lost('配信の画面が閉じました。使うときは、もう一度開いてください');
     }
     this.adapt();
+    this.watchDisk().catch((err) => log.warn('録画先の空きを調べられませんでした', err.message));
     this.followGame().catch((err) => log.warn('ゲームの窓を変えられませんでした', err.message));
   }
 
@@ -459,6 +489,9 @@ export class StudioSoftware extends EventEmitter {
     this.page = null;
     this.head = null;
     this.preview = null;
+    this.works = [];
+    this.heavy = false;
+    this.way = null;
     this.stopPad();
     if (!this.connected) return this.tell();
     this.connected = false;
@@ -494,10 +527,8 @@ export class StudioSoftware extends EventEmitter {
       try {
         this.writer?.write(p);
       } catch (err) {
-        log.error('録画を書けませんでした(ディスクの空きを確かめてください)', err.message);
-        this.endRecord();
-        this.want.record = false;
-        this.tell();
+        log.error('録画を書けませんでした', err.message);
+        this.cutRecord('録画を書けなくなったので、そこまでで保存しました。録画先のディスクの空きを確かめてください');
       }
     }
   }
@@ -511,7 +542,7 @@ export class StudioSoftware extends EventEmitter {
       };
       const t = setTimeout(() => {
         this.off('head', done);
-        reject(new Error('配信の画面から映像が届きません。画面を開き直してください'));
+        reject(new Error(this.page?.error || '配信の画面から映像が届きません。画面を開き直してください'));
       }, this.timing.configMs);
       this.once('head', done);
     });
@@ -646,11 +677,16 @@ export class StudioSoftware extends EventEmitter {
     this.needReady();
     if (this.writer) throw new Error('もう録画しています');
     this.want.record = true;
+    this.recordNote = null;
     this.show();
     try {
-      await this.waitHead();
       const dir = await this.recordDir();
       await fs.promises.mkdir(dir, { recursive: true });
+      const free = await this.tools.freeBytes(dir);
+      if (free !== null && free < DISK.startMB * MB) throw new Error('録画先のディスクに、空きがほとんどありません。いらないファイルを消すか、録画の場所を変えてください');
+      this.setDisk(free);
+      await this.waitHead();
+      if (!this.want.record) return this.state(); // 待っているあいだに止めた
       this.writer = new Mp4Writer(path.join(dir, recordName(new Date(this.tools.now()))), this.head);
     } catch (err) {
       this.want.record = false;
@@ -661,6 +697,31 @@ export class StudioSoftware extends EventEmitter {
     this.handlers?.onStatus();
     this.tell();
     return this.state();
+  }
+
+  setDisk(free) {
+    const perMin = (this.view().quality.videoKbps + 160) * 125 * 60;
+    this.disk = { at: this.tools.now(), minutes: free === null ? null : Math.max(0, Math.floor((free - DISK.stopMB * MB) / perMin)) };
+  }
+
+  // 録画先がいっぱいになる前に、こわれない形で止める。配信は続ける
+  async watchDisk() {
+    const w = this.writer;
+    if (!w || this.tools.now() - this.disk.at < DISK.everyMs) return;
+    this.disk.at = this.tools.now(); // 調べているあいだに、もう一度始めない
+    const free = await this.tools.freeBytes(path.dirname(w.file));
+    if (this.writer !== w) return;
+    this.setDisk(free);
+    if (free !== null && free < DISK.stopMB * MB) {
+      log.warn('録画先の空きがなくなりそうなので、録画を止めました');
+      this.cutRecord('録画先のディスクの空きがなくなりそうなので、録画を止めて保存しました');
+    }
+  }
+
+  // こちらの都合で録画だけを止める
+  cutRecord(why) {
+    this.recordNote = why;
+    this.stopRecord({ keep: true });
   }
 
   nextRecord() {

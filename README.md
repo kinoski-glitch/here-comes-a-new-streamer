@@ -75,13 +75,13 @@
 
 - OBS・Streamlabs を、このツールから操作して配信を始める・止めること
 - YouTube のチャットと視聴者数
-- NVIDIA 以外の GPU や、性能のひかえめな PC での重さ
+- AMD・Intel の GPU の PC や、性能のひかえめな PC で、ゲームをしながら使ったときの重さ(グラフィックボードのない Windows で、小さな窓を「軽い」の画質で録画できることは、自動の確かめで見ています)
 - ストリートファイター6: ゲームの表示が日本語以外のとき、MR が付く前(LP)のランクマッチ、カスタムルーム。乱入演出が「VS」のときの、カジュアルとバトルハブの見分け
 
 ## うまく動かないとき
 
 - まず [手順書の「うまくいかないとき」](docs/setup.md#うまくいかないとき)を見てください
-- [Issues](https://github.com/kinoski-glitch/here-comes-a-new-streamer/issues) か、`kinoski.game@gmail.com` へ。Windows の種類、したこと、出た文を書いてもらえると、直しやすくなります
+- 直らなければ、パネルの「困ったとき」→「伝える文を作る」で、PC の様子をまとめた文ができます(自動では送りません)。したことを書き足して、[Issues](https://github.com/kinoski-glitch/here-comes-a-new-streamer/issues) か `kinoski.game@gmail.com` へ送ってください
 - **合い鍵やストリームキー、`secrets.json` は送らないでください。** 画面の写真に写っていないかも確かめてください
 
 ## お金がかかるもの

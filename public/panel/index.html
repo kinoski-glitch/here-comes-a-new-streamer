@@ -1280,11 +1280,25 @@
   </div>
 </section>
 
-<!-- ================= ログ ================= -->
+<!-- ================= 困ったとき ================= -->
 <section class="tab" id="tab-log" hidden>
+  <div class="grid">
+  <div class="card wide" data-page="main" data-first>
+    <h2>作った人に伝える</h2>
+    <p>うまく動かないときは、<a id="reportGuide" target="_blank" rel="noopener noreferrer" hidden>手順書の「うまくいかないとき」</a><span id="reportGuideNone">手順書の「うまくいかないとき」</span>を見てください。直らなければ、この PC の様子をまとめた文を作って、知らせてもらえると助かります。</p>
+    <p><button type="button" class="primary" id="btnReport">伝える文を作る</button></p>
+    <div id="reportBox" hidden>
+      <label class="field"><span>したこと・起きたことを書き足してください。見せたくない所は、消してかまいません</span><textarea id="reportText" rows="16" spellcheck="false"></textarea></label>
+      <p class="hint">まだどこにも送っていません。鍵・メールアドレス・ログインの名前・PC のユーザー名は伏せてありますが、<strong>送る前に、一度読んで確かめてください</strong>。</p>
+      <p class="wrap-buttons"><button type="button" class="primary" id="btnReportCopy">コピーする</button> <a class="button" id="reportIssues" target="_blank" rel="noopener noreferrer" hidden>GitHub の報告のページを開く</a></p>
+      <p class="hint">コピーした文は、GitHub の報告のページ(だれでも読めます)か、メール <span class="mono">kinoski.game@gmail.com</span> に貼りつけて送ってください。</p>
+    </div>
+  </div>
   <div class="card wide" data-page="main">
     <h2>ログ</h2>
+    <p class="tip hint">起きたことの記録です。同じものが、設定と記録のフォルダの「logs」に14日分残ります。</p>
     <ul class="logs" id="logList"></ul>
+  </div>
   </div>
 </section>
 </main>

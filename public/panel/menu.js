@@ -22,7 +22,7 @@ export const MENU = [
     { id: 'links', label: 'ログイン・連携', pages: [['links/twitch', 'Twitch'], ['links/youtube', 'YouTube'], ['links/x', 'X'], ['links/discord', 'Discord']] },
     { id: 'phone', label: 'スマホで操作', pages: [['links/phone', 'スマホで操作']] },
     { id: 'guide', label: 'はじめの案内', pages: [['guide/main', 'はじめの案内']] },
-    { id: 'log', label: 'ログ', pages: [['log/main', 'ログ']] },
+    { id: 'log', label: '困ったとき', pages: [['log/main', '困ったとき']] },
   ] },
 ];
 
@@ -65,7 +65,7 @@ export const WORDS = {
   'links/discord': 'ディスコード お知らせ 通知 Webhook',
   'links/phone': 'スマートフォン iPhone Android 携帯 QR コード 手元',
   'guide/main': '使い方 最初 ヘルプ 困った 初期設定 やり直す',
-  'log/main': '記録 エラー 動かない 原因',
+  'log/main': 'ログ 記録 エラー 動かない 原因 不具合 報告 問い合わせ 連絡先 ヘルプ',
 };
 
 // ひらがな・カタカナ、全角・半角、大文字・小文字、空白の違いをなくす

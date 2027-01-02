@@ -2,3 +2,4 @@
 *.bat -text
 *.png binary
 *.ps1 -text
+*.jpg binary

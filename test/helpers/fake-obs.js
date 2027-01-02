@@ -21,7 +21,7 @@ export class FakeObs {
     this.version = version;
     this.sockets = new Set();
     this.log = []; // 受けとった操作 [type, data]
-    this.inputKinds = kinds || ['browser_source', 'game_capture', 'wasapi_process_output_capture', 'wasapi_input_capture', 'wasapi_output_capture', 'image_source', 'color_source_v3'];
+    this.inputKinds = kinds || ['browser_source', 'game_capture', 'monitor_capture', 'wasapi_process_output_capture', 'wasapi_input_capture', 'wasapi_output_capture', 'image_source', 'color_source_v3'];
     this.windows = windows || [
       { itemName: '[StreetFighter6.exe]: Street Fighter 6', itemValue: 'Street Fighter 6:UnrealWindow:StreetFighter6.exe' },
       { itemName: '[Discord.exe]: Discord', itemValue: 'Discord:Chrome_WidgetWin_1:Discord.exe' },
@@ -201,6 +201,8 @@ export class FakeObs {
         const v = this.profileParams[`${d.parameterCategory}.${d.parameterName}`];
         return { parameterValue: v ?? null, defaultParameterValue: null };
       }
+      case 'GetStreamServiceSettings':
+        return this.streamService || { streamServiceType: 'rtmp_common', streamServiceSettings: { service: 'Twitch', key: 'secret-key' } };
       case 'SetStreamServiceSettings':
         this.streamService = d;
         return {};

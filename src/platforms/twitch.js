@@ -363,7 +363,7 @@ export class Twitch extends EventEmitter {
       if (found) body.game_id = found.id;
     }
     await this.helix('PATCH', `/channels?broadcaster_id=${encodeURIComponent(this.user.id)}`, body);
-    return { title: body.title, category: found?.name || null, categoryMissing: Boolean(category && !found) };
+    return { title: body.title, category: found?.name || null, categoryId: found?.id || null, categoryMissing: Boolean(category && !found) };
   }
 
   // ---- EventSub(チャットとアラート) ----

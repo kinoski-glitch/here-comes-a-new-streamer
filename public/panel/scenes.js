@@ -32,6 +32,10 @@ function mediaBox(run, s, { label, loop = true }) {
   play.addEventListener('click', () => act(play, async () => {
     const v = el('video', { controls: true, playsinline: true, loop });
     v.src = await blobUrl(run.id, s.id, 'video');
+    // 音が重ならないよう、ほかの場面は止める
+    v.addEventListener('play', () => {
+      for (const other of media.values()) for (const x of other.querySelectorAll('video')) if (x !== v) x.pause();
+    });
     box.replaceChildren(v);
     v.play().catch(() => {}); // 自動で始められないときは、再生ボタンを押してもらう
   }));
@@ -51,7 +55,7 @@ async function ask(button, run, s) {
 ${s.yen === null ? '▲ このモデルの料金はわかりません。料金表で確かめてから送ってください。' : `料金のめやす: 約${s.yen}円(いちばん多くて約${s.maxYen}円)
 ${view.priceChecked} に確かめた料金表と、1ドル160円での計算です。`}
 
-名前は黒くぬってあります。ほかに見せたくないものが映っていないか、先に動画で確かめてください。`, s.yen === null ? '送る' : `送る(約${s.yen}円)`);
+名前は黒くぬってあります。音(あなたや通話の相手の声)は外して送ります。ほかに見せたくないものが映っていないか、先に動画で確かめてください。`, s.yen === null ? '送る' : `送る(約${s.yen}円)`);
   if (!ok) return undefined;
   return act(button, () => api('/api/scenes/ask', { run: run.id, scene: s.id, model: view.model }), { ok: (r) => r.yen === null ? '答えが届きました' : `答えが届きました(約${r.yen}円)` });
 }

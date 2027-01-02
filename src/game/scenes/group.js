@@ -1,5 +1,5 @@
 // ラウンドを試合にまとめ、試合の記録と見くらべる。計算だけで、ファイルには触らない。
-import { kindsOf } from '../mr/title.js';
+import { isNamed, kindsOf } from '../mr/title.js';
 
 const WINS = 2; // ランクマッチは2本先取
 const LONG_GAP = 120; // ラウンドの間がこれより(秒)長ければ、別の試合
@@ -78,7 +78,7 @@ export function groupRounds(rounds, marks, titles = []) {
     oppMr: Number(top(g.opp.mr).value) || null,
     mr: null,
   }));
-  for (const m of matches) if (m.kind === 'casual' || m.kind === 'battlehub') Object.assign(m, { mrBefore: null, oppMr: null });
+  for (const m of matches) if (isNamed(m.kind)) Object.assign(m, { mrBefore: null, oppMr: null });
   // 自分のキャラは続けて使うので、読めなかった試合は前後と同じとみなす
   matches.forEach((m, i) => (m.me ??= matches[i - 1]?.me ?? matches.find((x) => x.me)?.me ?? null));
   const ranked = matches.filter((m) => m.kind === 'ranked');

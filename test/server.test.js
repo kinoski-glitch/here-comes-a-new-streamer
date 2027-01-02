@@ -343,6 +343,9 @@ test('負けた場面: 動画も操作も合言葉が要り、フォルダの外
   assert.equal((await api('/api/scenes/ask', { run: 'r1', scene: 's1' })).status, 400, '鍵がなければ送らない');
   assert.equal(asked.length, 0);
   hub.config.setSecret('geminiApiKey', 'dummy');
+  assert.equal((await api('/api/scenes/ask', { run: 'r1', scene: 's1' })).status, 400, '音を外せなければ送らない');
+  assert.equal(asked.length, 0);
+  hub.scenes.tools.silentVideo = async () => Buffer.from('movie'); // ここの動画は中身がにせ物なので、音は外せない
   assert.equal((await api('/api/scenes/ask', { run: 'r1', scene: 's1' })).status, 200);
   assert.equal(asked.length, 1);
   assert.equal((await api('/api/scenes/find', { file: 'C:\\Windows\\win.ini' })).status, 400, '一覧にない録画は読まない');
@@ -447,7 +450,7 @@ test('録画をさがす場所: 前から使っている人は、前の名前の
 });
 
 test('動画: 操作には合言葉が要り、一覧にないファイルは投稿も片づけもできない', async () => {
-  for (const p of ['upload', 'stop', 'resume', 'cancel', 'keep', 'inspect', 'remove', 'edit', 'edit/cancel', 'open']) assert.equal((await api(`/api/videos/${p}`, {}, { auth: false })).status, 403);
+  for (const p of ['upload', 'stop', 'resume', 'cancel', 'keep', 'inspect', 'remove', 'edit', 'edit/cancel', 'open', 'watch']) assert.equal((await api(`/api/videos/${p}`, {}, { auth: false })).status, 403);
   assert.equal((await api('/api/videos', undefined, { auth: false })).status, 403);
   assert.equal((await api('/api/videos/cut?file=a', undefined, { auth: false })).status, 403);
   const v = await api('/api/videos');
@@ -455,12 +458,33 @@ test('動画: 操作には合言葉が要り、一覧にないファイルは投
   assert.deepEqual([v.data.edits, v.data.edit], [[], { job: null, last: null }]);
   assert.deepEqual([v.data.recordings, v.data.scenes, v.data.job], [[], [], null], 'このテストの配信ハブと関係のない動画は出さない');
   const file = path.join(hub.config.dataDir, 'settings.json');
-  for (const [p, body] of [['remove', { items: [{ kind: 'recording', id: file }], forever: [file] }], ['inspect', { items: [{ kind: 'x', id: file }] }], ['upload', { file, title: 'a', description: '', privacy: 'public' }], ['remove', { items: [] }], ['remove', { items: [{ kind: 'edit', id: file }], forever: [file] }], ['edit', { file, noVoice: true }], ['edit/cancel', {}], ['open', { file }], ['stop', {}]]) {
+  for (const [p, body] of [['remove', { items: [{ kind: 'recording', id: file }], forever: [file] }], ['inspect', { items: [{ kind: 'x', id: file }] }], ['upload', { file, title: 'a', description: '', privacy: 'public' }], ['remove', { items: [] }], ['remove', { items: [{ kind: 'edit', id: file }], forever: [file] }], ['edit', { file, noVoice: true }], ['edit/cancel', {}], ['open', { file }], ['watch', { kind: 'recording', id: file }], ['stop', {}]]) {
     const r = await api(`/api/videos/${p}`, body);
     assert.equal(r.status, 400, p);
   }
   assert.ok(fs.existsSync(file));
   assert.equal((await readEvents('topics=videos', 50, async () => hub.bus.publish('videos', { job: null }))).includes('event: videos'), false, '合言葉がなければ知らせも流さない');
+});
+
+test('動画の中身を見る: 札がなければ見られない。頼まれた所だけを送る', async () => {
+  const file = path.join(hub.config.dataDir, 'movie.mp4');
+  fs.writeFileSync(file, '0123456789');
+  const { tickets } = hub.videos;
+  tickets.set('good', { file, until: Date.now() + 60000 });
+  const get = (t, range) => raw(`/api/videos/play?t=${t}`, range ? { headers: { Range: range } } : {});
+  assert.equal((await get('bad')).status, 403);
+  assert.equal((await raw('/api/videos/play')).status, 403);
+  const whole = await get('good');
+  assert.deepEqual([whole.status, whole.headers['content-type'], whole.headers['accept-ranges'], whole.text], [200, 'video/mp4', 'bytes', '0123456789']);
+  for (const [range, text, where] of [['bytes=2-4', '234', '2-4'], ['bytes=7-', '789', '7-9'], ['bytes=-3', '789', '7-9'], ['bytes=8-99', '89', '8-9']]) {
+    const r = await get('good', range);
+    assert.deepEqual([r.status, r.text, r.headers['content-range']], [206, text, `bytes ${where}/10`], range);
+  }
+  const out = await get('good', 'bytes=10-');
+  assert.deepEqual([out.status, out.headers['content-range']], [416, 'bytes */10']);
+  fs.rmSync(file);
+  assert.equal((await get('good')).status, 400, '消したあと');
+  tickets.clear();
 });
 
 test('レイアウトを直す: 合言葉が要り、保存するとオーバーレイへ知らせる。おかしな並びは断る', async () => {

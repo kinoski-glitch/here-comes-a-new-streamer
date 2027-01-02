@@ -38,7 +38,7 @@ export function startDemo({ bus, alerts, config, matches, scenes, load, lag, twi
     liveSince: new Date(Date.now() - 37 * 60 * 1000).toISOString(),
     streaming: true,
     viewers: { twitch: 12, youtube: 5 },
-    youtubeLive: { on: true, note: '' },
+    youtubeLive: { on: true, note: '', hidden: false },
     chatSend: 'ok',
     mrReader: { status: 'ok', detail: '読み取り中', last: { mr: 1612, outcome: 'win', from: 'result', time: new Date(Date.now() - 95000).toISOString() } },
   });
@@ -218,6 +218,10 @@ export function demoVideos(bus) {
     uploader,
     editor: { cancel: stopEdit },
     openFolder: () => ({ ok: true }),
+    watch: () => {
+      throw new Error('お試しモードでは、動画はありません');
+    },
+    watching: () => null,
     checkImage: () => {
       throw new Error('お試しでは、隠した所の絵はありません');
     },

@@ -10,7 +10,7 @@ const log = createLogger('YouTube ライブ');
 const COST = { find: 1, viewers: 1, chat: 5 };
 const LIMIT = 9500; // 1日10,000のうち、ここまで。残りは、投稿できたかを見る分
 const HOUR = 3600000;
-const TIMING = { find: 30000, findSlow: 120000, findFast: 10 * 60000, viewers: 60000, chatMin: 5000, chatMax: 120000, retry: 30000, retryMax: 300000, off: 5000, past: 60000 };
+const TIMING = { find: 30000, findSlow: 120000, findFast: 10 * 60000, viewers: 60000, chatMin: 5000, chatMax: 120000, retry: 30000, retryMax: 300000, off: 5000, past: 60000, hidden: 15000 };
 const KEEP_PAST = 40; // つないだときに出す、それまでのチャットの数
 const KEEP_IDS = 3000;
 const CHAT_OFF = 'この YouTube の配信は、チャットがオフです';
@@ -29,11 +29,12 @@ export function chatPace({ used, elapsed, busy, ask = 0 }, { chatMin, chatMax } 
 }
 
 export class YouTubeLive {
-  constructor({ config, bus, youtube, onAlert = () => {}, refused = () => false, file = null, off = false, timing = {} }) {
+  constructor({ config, bus, youtube, onAlert = () => {}, refused = () => false, renew = () => {}, file = null, off = false, timing = {} }) {
     this.config = config;
     this.bus = bus;
     this.youtube = youtube;
     this.refused = refused; // かんたん配信で、YouTube に送れなかったか
+    this.renew = renew; // かんたん配信で、YouTube だけをつなぎ直す
     this.onAlert = onAlert;
     this.file = file;
     this.timing = { ...TIMING, ...timing };
@@ -67,6 +68,13 @@ export class YouTubeLive {
     return { chat: `https://www.youtube.com/live_chat?is_popout=1&v=${v}`, watch: `https://www.youtube.com/watch?v=${v}` };
   }
 
+  // 映像を待っている枠があるか。ログインしていないか、聞けないときは null
+  async ready() {
+    if (!this.youtube.isLoggedIn() || this.used >= LIMIT) return null;
+    this.spend(COST.find);
+    return Boolean(await this.youtube.readyBroadcast().catch((err) => (log.warn('YouTube の枠を見られませんでした', err.message), null)));
+  }
+
   // ---- 1日の上限 ----
   get used() {
     return this.use.day === dayOf(Date.now()) ? this.use.used : 0;
@@ -91,6 +99,7 @@ export class YouTubeLive {
   start() {
     this.run = new AbortController();
     this.startedAt = Date.now();
+    this.slot = null; // 前に聞いたとき、映像を待っていた枠
     const { signal } = this.run;
     this.loop(signal).catch((err) => {
       if (!signal.aborted) log.warn('YouTube のチャットを読むのをやめました', err.message);
@@ -110,14 +119,15 @@ export class YouTubeLive {
   }
 
   show(patch) {
-    const { on, note } = this.bus.state.youtubeLive;
-    const next = { on, note, ...patch };
-    if (next.on !== on || next.note !== note) this.bus.setState({ youtubeLive: next });
+    const { on, note, hidden } = this.bus.state.youtubeLive;
+    const next = { on, note, hidden: false, ...patch };
+    if (next.on !== on || next.note !== note || next.hidden !== hidden) this.bus.setState({ youtubeLive: next });
   }
 
-  lose(note = '') {
+  // hidden: 映像は送っているのに、まだ公開されていない
+  lose(note = '', hidden = false) {
     this.live = null;
-    this.show({ on: false, note });
+    this.show({ on: false, note, hidden });
     if (this.bus.state.viewers.youtube !== null) this.bus.setState({ viewers: { youtube: null } });
   }
 
@@ -152,7 +162,10 @@ export class YouTubeLive {
     const found = await this.ask(COST.find, (o) => this.youtube.activeBroadcast(o));
     if (!found) {
       const software = this.config.settings.broadcast.software;
-      this.lose(software !== 'studio' ? '' : this.refused() ? 'YouTube に映像を送れていません。「配信ソフト・送り先」の「送り先」に、理由と「もう一度つなぐ」が出ています' : 'YouTube の配信が、まだ見つかりません。YouTube の画面に「ライブ配信を開始」が出ていたら、押してください');
+      const refused = this.refused();
+      const late = Date.now() - this.startedAt >= t.hidden; // 始めてすぐは、YouTube の用意を待つ
+      this.lose(software !== 'studio' ? '' : refused ? 'YouTube に映像を送れていません。「配信ソフト・送り先」の「送り先」に、理由と「もう一度つなぐ」が出ています' : 'YouTube の配信が、まだ見つかりません。YouTube の画面に「ライブ配信を開始」が出ていたら、押してください', software === 'studio' && !refused && late);
+      if (software === 'studio' && !refused && late) await this.nudge();
       return Date.now() - this.startedAt < t.findFast ? t.find : t.findSlow;
     }
     const now = Date.now();
@@ -162,6 +175,17 @@ export class YouTubeLive {
     this.show({ on: true, note: found.chatId ? '' : CHAT_OFF });
     log.info('YouTube の配信を見つけました');
     return 0;
+  }
+
+  // 枠があるのに始まらない。画面を開くのが、映像より遅かった。枠ごとに1回だけ、つなぎ直す
+  async nudge() {
+    const slot = await this.ask(COST.find, (o) => this.youtube.readyBroadcast(o));
+    const again = slot && slot.id === this.slot?.id;
+    this.slot = slot;
+    if (!again || !slot.auto || this.nudged === slot.id) return;
+    this.nudged = slot.id;
+    log.info('YouTube の枠が始まらないので、YouTube だけつなぎ直します');
+    this.renew();
   }
 
   // 時間が来たものを聞いて、次までの時間を返す

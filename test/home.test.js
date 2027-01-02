@@ -25,7 +25,7 @@ test('ホームの数: 配信中のものは長さに入れない。同じ録画
     scenes: { all: () => [{}, {}] },
   });
   assert.deepEqual([v.streams, v.minutes, v.recordings, v.matches, v.matchDays, v.reviews, v.videos], [2, 90, 2, 3, 2, 2, 2]);
-  assert.deepEqual(v.last, { startedAt: '2026-01-01T10:00:00Z', minutes: 90, game: 'スト6', wins: 3, losses: 2, casualWins: 4, casualLosses: null, hubWins: null, hubLosses: null, otherWins: 1, otherLosses: 0 });
+  assert.deepEqual(v.last, { startedAt: '2026-01-01T10:00:00Z', minutes: 90, game: 'スト6', wins: 3, losses: 2, casualWins: 4, casualLosses: null, hubWins: null, hubLosses: null, roomWins: null, roomLosses: null, otherWins: 1, otherLosses: 0 });
 });
 
 test('ホーム: いちばん新しい録画と、それを投稿したか。待ち時間を切った動画を投稿したときも、投稿したと数える', (t) => {

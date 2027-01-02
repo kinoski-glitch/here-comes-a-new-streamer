@@ -215,6 +215,13 @@ export class YouTube {
     return b ? { id: b.id, chatId: b.snippet?.liveChatId || null } : null;
   }
 
+  // 映像が届くのを待っている、自分の枠(先の予定は除く)。なければ null。auto: 映像が届いたら自動で始まるか
+  async readyBroadcast(opts) {
+    const r = await this.api('GET', '/liveBroadcasts?part=id,snippet,status,contentDetails&broadcastStatus=upcoming&broadcastType=all&maxResults=10', opts);
+    const b = (r.items || []).find((x) => x.id && x.status?.lifeCycleStatus === 'ready' && !(Date.parse(x.snippet?.scheduledStartTime) > Date.now()));
+    return b ? { id: b.id, auto: Boolean(b.contentDetails?.enableAutoStart) } : null;
+  }
+
   // 視聴者数。だれも見ていないとき、YouTube は 0 ではなく、数そのものを返さない(数を隠しているときも同じ)。
   // 「--」だと、つながっていないように見えるので、0 とする(2026年12月31日に、本物の配信で確かめた)
   async liveViewers(id, opts) {

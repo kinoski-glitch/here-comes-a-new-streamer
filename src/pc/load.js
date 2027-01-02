@@ -78,7 +78,7 @@ export class LoadLog {
     this.checking = true;
     try {
       const on = this.config.settings.load.record;
-      this.game = on ? Boolean(await this.findGame().catch(() => null)) : false;
+      this.game = on ? await this.findGame().then(Boolean, () => Boolean(this.game)) : false; // 一覧が読めなかったときは、前のまま
       if (!this.timer) return;
       const { streaming, recording } = this.bus.state;
       if (this.job && Boolean(this.job.net) !== this.config.settings.load.net) this.end(); // 回線の設定が変わった

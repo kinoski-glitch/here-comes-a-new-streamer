@@ -1,7 +1,8 @@
 // 「配信中の操作」の画面と、上の帯(つながりの状態・配信中の時間)
-import { store, on, api, act, el, $, formatDuration, platformBadge, debounce, copyText, wording } from './core.js';
+import { store, on, api, act, el, $, formatDuration, platformBadge, debounce, copyText, wording, toast } from './core.js';
 import { initChatSend, renderChatSend, renderViewers } from './chatsend.js';
 import { isHidden } from './nav.js';
+import { initOnair, renderOnair, tellTitles } from './onair.js';
 import { KIND_NAME, scoreRows } from '../shared/kinds.js';
 
 const STATUS_WORD = { ok: 'OK', error: 'エラー', waiting: '待ち', off: 'オフ' };
@@ -102,6 +103,8 @@ function renderLive(state) {
 let afkTimer = null;
 function renderQuick(state) {
   const linked = Boolean(state.software?.connected);
+  renderOnair(linked);
+  if (!$('#btnTitleSend').classList.contains('busy')) $('#btnTitleSend').disabled = !linked;
   setToggle($('#btnMic'), micView(state));
   clearInterval(afkTimer);
   const showAfk = () => setToggle($('#btnAfk'), { pressed: state.afk, value: afkText(state) });
@@ -250,6 +253,16 @@ export function initLive() {
   initChatSend();
 
   $('#btnDetectGame').addEventListener('click', (e) => act(e.currentTarget, () => api('/api/game/detect', {}).then(refreshTitles)));
+
+  initOnair(() => renderQuick(store.state));
+  $('#btnTitleSend').addEventListener('click', async (e) => {
+    const r = await act(e.currentTarget, () => api('/api/stream/title', { title: $('#streamTitle').value }));
+    if (!r) return;
+    const done = r.titles.filter((x) => x.ok).map((x) => x.name);
+    if (done.length) toast(`${done.join('・')} のタイトルを変えました`);
+    if (!r.titles.length) toast('タイトルを入れられる送り先が見つかりません。配信ソフトの送り先を確かめてください', 'error');
+    tellTitles(r.titles);
+  });
 
   $('#btnMic').addEventListener('click', (e) => act(e.currentTarget, () => api('/api/mic/toggle', {})));
   $('#btnSpoiler').addEventListener('click', async (e) => {

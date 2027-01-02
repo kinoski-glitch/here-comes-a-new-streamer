@@ -2,7 +2,7 @@
 // 文字は読まず、体力の棒・回線の印・取ったラウンドの印の、色と形だけを見る。時刻(ミリ秒)は呼ぶ側が渡す。
 import { offset } from './image.js';
 import { isMark, markLook } from './hud.js';
-import { KindMemory } from './title.js';
+import { KindMemory, isNamed } from './title.js';
 import { BARS, readBars } from '../scenes/health.js';
 
 const RULES = {
@@ -221,7 +221,7 @@ export class RoundCounter {
     const [mine, foe] = [m.won[m.side], m.won[1 - m.side]];
     if (ranked || (m.ahead === null && (m.unsure || Math.max(mine, foe) < WINS || mine === foe))) return;
     const outcome = (m.ahead === null ? mine > foe : m.ahead === m.side) ? 'win' : 'lose';
-    if (!seen || m.kind === 'casual' || m.kind === 'battlehub') this.onMatch({ outcome, kind: m.kind });
+    if (!seen || isNamed(m.kind)) this.onMatch({ outcome, kind: m.kind });
     else if (value !== null) this.held = { mr: value, outcome, kind: m.kind };
   }
 }

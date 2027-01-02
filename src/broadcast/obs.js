@@ -119,6 +119,12 @@ export class ObsSoftware extends EventEmitter {
     return this.client.call(`${on ? 'Start' : 'Stop'}${kind === 'stream' ? 'Stream' : 'Record'}`);
   }
 
+  // 題名は OBS にはない。送り先が Twitch なら、Twitch のほうを変える(鍵も返ってくるので、名前だけを見る)
+  async titleSites() {
+    const { streamServiceType, streamServiceSettings } = await this.client.call('GetStreamServiceSettings');
+    return streamServiceType === 'rtmp_common' && /^Twitch\b/.test(streamServiceSettings?.service || '') ? ['twitch'] : [];
+  }
+
   async status() {
     const [stream, record] = await Promise.all([this.client.call('GetStreamStatus'), this.client.call('GetRecordStatus')]);
     return {

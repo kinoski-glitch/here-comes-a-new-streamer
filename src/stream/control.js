@@ -24,16 +24,21 @@ export function callSourceName(call) {
 }
 
 // パネルの操作の名前(casual-win など)と、数の名前
-const COUNTS = { win: 'wins', lose: 'losses', 'casual-win': 'casualWins', 'casual-lose': 'casualLosses', 'hub-win': 'hubWins', 'hub-lose': 'hubLosses', 'other-win': 'otherWins', 'other-lose': 'otherLosses' };
+const COUNTS = { win: 'wins', lose: 'losses', 'casual-win': 'casualWins', 'casual-lose': 'casualLosses', 'hub-win': 'hubWins', 'hub-lose': 'hubLosses', 'room-win': 'roomWins', 'room-lose': 'roomLosses', 'other-win': 'otherWins', 'other-lose': 'otherLosses' };
 const NO_MATCHES = { ...Object.fromEntries(MATCH_COUNTS.map((k) => [k, 0])), lastKind: '' };
 
+const SITES = { twitch: 'Twitch', x: 'X', youtube: 'YouTube' };
+// 題名の長さの上限(各サイトの決まり)
+const TITLE_MAX = { twitch: 140, youtube: 100 };
+
 export class StreamControl {
-  constructor({ config, bus, software, discord, sessions, gameDetector = detectGame, timing = {} }) {
+  constructor({ config, bus, software, discord, sessions, twitchTitle = null, gameDetector = detectGame, timing = {} }) {
     this.config = config;
     this.bus = bus;
     this.software = software; // 配信ソフトとのつなぎ目(broadcast/software.js)
     this.discord = discord;
     this.sessions = sessions;
+    this.twitchTitle = twitchTitle; // Twitch の題名とゲーム名を変える。ログインしていなければ null を返す
     this.gameDetector = gameDetector;
     this.timing = { ...TIMING, ...timing };
     this.scenes = []; // [{ id, name }]
@@ -76,8 +81,10 @@ export class StreamControl {
       if (reason === null) log.info(`${name()} を閉じました`);
       else log.warn(`${name()} との接続が切れました`);
       this.setLink({ connected: false, error: reason });
-      // 配信の記録は閉じない。つなぎ直したときに、続いているかを確かめる
+      const over = this.software.id === 'studio' && this.bus.state.streaming;
       this.bus.setState({ streaming: false, recording: false, liveSince: null, noRecording: false, calls: {} });
+      // かんたん配信は、画面が閉じたら配信も終わり。ほかの配信ソフトは、つなぎ直したときに、続いているかを確かめてから閉じる
+      if (over) this.closeSession();
     });
     this.software.on('failed', (reason) => this.setLink({ connected: false, error: reason }));
     // ほかの配信ソフトに変えた。前のソフトのシーンや音は、もう使わない
@@ -303,17 +310,28 @@ export class StreamControl {
   }
 
   // ---- 配信と録画を始める・止める(スマホから。)----
-  async output(kind, on) {
+  // title: 配信を始めるときの題名。空なら、前のまま始める
+  async output(kind, on, { title = '' } = {}) {
     const key = kind === 'stream' ? 'streaming' : 'recording';
     const what = `${kind === 'stream' ? '配信' : '録画'}を${on ? '始め' : '止め'}`;
     if (this.switching) throw new Error('いま切りかえているところです。少し待ってください');
     this.switching = true;
+    let titles = [];
     try {
       if (!this.software.opens) this.requireLink();
       const now = (await this.software.status())[key];
       if (now === null) throw new Error('配信ソフトが切りかえの途中です。少し待ってから、もう一度押してください');
       if (now !== on) {
         if (on && this.software.opens) await this.resolveGame();
+        if (on && kind === 'stream' && title) {
+          if (this.software.opens) this.saveTitle(title); // かんたん配信は、始めるときに自分で入れる
+          else {
+            titles = await this.sendTitle(title).catch((err) => {
+              log.warn('配信の題名を変えられませんでした。配信はこのまま始めます', err.message);
+              return [{ name: this.software.name, ok: false, error: err.message }];
+            });
+          }
+        }
         let failed = null;
         // 返事を待つあいだに変わることも、返事が来ないこともある(PC に確認の窓が出たとき)。本当に変わったかで決める
         const run = Promise.resolve(this.software.output(kind, on)).catch((err) => {
@@ -329,10 +347,45 @@ export class StreamControl {
         log.info(`${what}ました(スマホかパネルから)`);
       }
       await this.refresh();
-      return { [key]: on };
+      return { [key]: on, ...(titles.length && { titles }) };
     } finally {
       this.switching = false;
     }
+  }
+
+  saveTitle(title) {
+    if (title !== this.s.stream.title) this.config.update({ stream: { title } });
+  }
+
+  // 配信の題名を、送り先のサイトに入れる。サイトごとの結果を返す
+  async sendTitle(title) {
+    this.requireLink();
+    this.saveTitle(title);
+    const game = await this.resolveGame();
+    const live = this.bus.state.streaming;
+    const out = [];
+    for (const site of await this.software.titleSites()) {
+      const r = { site, name: SITES[site], title: this.titleFor(site, game), ok: false };
+      out.push(r);
+      const errors = [];
+      let category = null;
+      if (site === 'twitch') {
+        try {
+          const done = await this.twitchTitle?.({ title: r.title, category: game?.category });
+          if (done?.categoryId) category = { id: done.categoryId, name: done.category };
+          if (!done) errors.push('このツールで Twitch にログインしていません');
+        } catch (err) {
+          errors.push(err.message);
+        }
+      } else if (live) errors.push('配信中は変えられません');
+      if (!live) await this.software.setTitle(site, r.title, category).catch((err) => errors.push(err.message));
+      if (errors.length) r.error = errors.join('。');
+      else r.ok = true;
+    }
+    const bad = out.filter((r) => !r.ok);
+    if (bad.length) log.warn(`配信の題名を変えられないかもしれません: ${bad.map((r) => `${r.name}(${r.error})`).join('、')}`);
+    if (out.length > bad.length) log.info(`配信の題名を入れました(${out.filter((r) => r.ok).map((r) => r.name).join('・')})`);
+    return out;
   }
 
   requireLink() {
@@ -432,14 +485,18 @@ export class StreamControl {
     };
   }
 
-  titleFor(platform, game) {
+  titleFor(platform, game, title = '') {
     const tpl = this.s[platform]?.titleTemplate || '{title}';
-    return renderTemplate(tpl, this.titleValues(game)).replace(/【】/g, '').replace(/\s+/g, ' ').trim();
+    const text = renderTemplate(tpl, { ...this.titleValues(game), ...(title && { title }) }).replace(/【】/g, '').replace(/\s+/g, ' ').trim();
+    return [...text].slice(0, TITLE_MAX[platform]).join('');
   }
 
-  async previewTitles() {
+  // title: まだ保存していない題名で見る / sites: 始めるときに題名を入れるサイト
+  async previewTitles(title = '') {
     const game = await this.resolveGame();
-    return { game, twitch: this.titleFor('twitch', game), x: this.titleFor('x', game) };
+    const ids = this.software.connected ? await this.software.titleSites().catch(() => []) : [];
+    const sites = ids.map((site) => ({ site, name: SITES[site], title: this.titleFor(site, game, title) }));
+    return { game, twitch: this.titleFor('twitch', game, title), x: this.titleFor('x', game, title), sites };
   }
 
   // 見に来てもらうための URL(わかるものだけ)

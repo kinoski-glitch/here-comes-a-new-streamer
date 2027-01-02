@@ -92,6 +92,16 @@ export class Software extends EventEmitter {
     return this.current.output(kind, on);
   }
 
+  // 題名を変えられるサイト(送り先でオンのもの)の id
+  async titleSites() {
+    return (await this.current.titleSites?.()) || [];
+  }
+
+  // 配信ソフトが覚えている題名を差しかえる。覚えないソフトでは、何もしない
+  async setTitle(site, title, category) {
+    await this.current.setTitle?.(site, title, category);
+  }
+
   status() {
     return this.current.status();
   }

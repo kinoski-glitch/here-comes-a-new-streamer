@@ -20,9 +20,10 @@ let linkFor = null;
 function renderYoutube(state) {
   const on = usesYoutube(state);
   $('#ytChat').hidden = !on;
+  $('#ytHidden').hidden = !state.youtubeLive?.hidden;
   if (!on) return;
   const out = store.settings && state.platforms?.youtube?.status !== 'ok';
-  $('#ytNote').hidden = out || !state.youtubeLive?.note;
+  $('#ytNote').hidden = out || !state.youtubeLive?.note || state.youtubeLive.hidden;
   $('#ytNote').textContent = `▲ ${state.youtubeLive?.note || ''}`;
   $('#ytLogin').hidden = !out;
   const key = String(Boolean(state.youtubeLive?.on));

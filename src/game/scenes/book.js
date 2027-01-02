@@ -5,7 +5,7 @@ import path from 'node:path';
 import { PLACES, pool } from './health.js';
 import { pickScenes, pickRounds } from './find.js';
 import { isHuman } from './timeline.js';
-import { makeClip } from './clip.js';
+import { makeClip, silentVideo } from './clip.js';
 import { coachOf, estimateYen, buildQuestion, readAnswer, videoOf } from './ask.js';
 import { detectGame } from '../detect.js';
 import { AIS, noKey } from '../../analysis/ai.js';
@@ -23,7 +23,7 @@ export class SceneBook {
   // dir が null なら、ファイルに残さず覚えておくだけ(お試しモード)
   constructor({ config, bus, matches, timelines, dir, resolveFile, findGame = () => detectGame([]), makeAi = (id, apiKey) => AIS[id].make(apiKey), tools = {}, checkMs = 30000 }) {
     Object.assign(this, { config, bus, matches, timelines, dir, resolveFile, findGame, makeAi, checkMs });
-    this.tools = { makeClip, makeSceneSheets, ...tools };
+    this.tools = { makeClip, silentVideo, makeSceneSheets, ...tools };
     this.memory = [];
     this.queue = []; // これから自動で探す録画
     this.waiting = ''; // 待っている理由
@@ -410,7 +410,7 @@ export class SceneBook {
     const before = scene.ask;
     let sent = false;
     try {
-      const seen = images ? { images: await this.tools.makeSceneSheets(this.config.settings.analysis.ffmpegPath, { video, dir: path.join(path.dirname(video), `sheets-${scene.id}`) }) } : { video: videoOf(fs.readFileSync(video)) };
+      const seen = images ? { images: await this.tools.makeSceneSheets(this.config.settings.analysis.ffmpegPath, { video, dir: path.join(path.dirname(video), `sheets-${scene.id}`) }) } : { video: videoOf(await this.tools.silentVideo(this.config.settings.analysis.ffmpegPath, video)) };
       sent = true;
       this.setAsk(run.id, scene.id, { state: 'sent', at }); // 途中で止まっても、送ったことがわかるように
       const { answer, problem } = readAnswer(await this.makeAi(coach.id, apiKey).ask({ model: coach.model, question, maxOutput: coach.maxOutput, ...seen }), coach);

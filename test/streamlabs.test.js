@@ -1,4 +1,5 @@
 // Streamlabs とのつなぎ方と、配信の状態・マイク・離席を、偽物の Streamlabs で確かめる(本物にはつながない)
+import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ process.env.HUB_QUIET = '1';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function setup(t, { settings = {}, prepare = () => {}, dir, timing = {}, webhook = false } = {}) {
+async function setup(t, { settings = {}, prepare = () => {}, dir, timing = {}, webhook = false, twitchTitle } = {}) {
   const fake = await new FakeStreamlabs().start();
   prepare(fake);
   const dataDir = dir || fs.mkdtempSync(path.join(os.tmpdir(), 'hub-sl-'));
@@ -31,7 +32,7 @@ async function setup(t, { settings = {}, prepare = () => {}, dir, timing = {}, w
   const discord = { posts: [], async post(p) { this.posts.push(p); return { ok: true }; } };
   const streamlabs = new StreamlabsClient(fake.options());
   const control = new StreamControl({
-    config, bus, discord, sessions,
+    config, bus, discord, sessions, twitchTitle,
     software: new Software({ list: [new StreamlabsSoftware({ client: streamlabs })], choose: () => 'streamlabs' }),
     gameDetector: async () => ({ exe: 'StreetFighter6.exe', name: 'スト6', category: 'Street Fighter 6' }),
     timing: { noRecordingMs: 40, afterEndMs: 20, recordingWaitMs: 2000, ...timing },
@@ -320,4 +321,62 @@ test('スマホから始める・止める: 本当に変わってから返す。
   assert.equal(bus.state.streaming, false);
   fake.status.horizontal.recording = 'stopping';
   await assert.rejects(control.output('record', true), /途中/);
+});
+
+test('題名: 始める前に、送り先でオンのサイトの題名を差しかえる(前の題名で始まらないように)', async (t) => {
+  const sent = [];
+  const { control, fake, config, sessions } = await setup(t, {
+    timing: { outputMs: 300, outputCheckMs: 5 },
+    twitchTitle: async (want) => (sent.push(want), { category: 'Street Fighter 6', categoryId: '55' }),
+  });
+  const look = await control.previewTitles('まだ保存していない');
+  assert.deepEqual(look.sites.map((s) => [s.site, s.title]), [['twitch', '【スト6】まだ保存していない'], ['x', '【スト6】まだ保存していない']]);
+  assert.notEqual(config.settings.stream.title, 'まだ保存していない', '見るだけでは保存しない');
+
+  const r = await control.output('stream', true, { title: '新しい題名' });
+  assert.deepEqual(r.titles.map((x) => [x.name, x.ok]), [['Twitch', true], ['X', true]]);
+  assert.deepEqual(sent, [{ title: '【スト6】新しい題名', category: 'Street Fighter 6' }]);
+  const tw = fake.titles.TwitchService.settings;
+  assert.deepEqual([tw.title, tw.gameId, tw.gameName, tw.tags], ['【スト6】新しい題名', '55', 'Street Fighter 6', ['a']], 'ほかの項目は変えない');
+  assert.deepEqual(fake.titles.TwitterPlatformService.settings, { title: '【スト6】新しい題名', chatType: 1 });
+  assert.equal(fake.titles.YoutubeService.settings.title, '前の題名', '送り先でオフのサイトには触れない');
+  assert.ok(fake.log.lastIndexOf('TwitterPlatformService.UPDATE_STREAM_SETTINGS') < fake.log.indexOf('StreamingService.toggleStreaming'), '始めるより先に入れる');
+  assert.equal(sessions.current.title, '新しい題名');
+
+  const live = await control.sendTitle('配信中に変える');
+  assert.deepEqual(live.map((x) => [x.site, x.ok]), [['twitch', true], ['x', false]]);
+  assert.equal(fake.titles.TwitterPlatformService.settings.title, '【スト6】新しい題名');
+});
+
+test('題名: 入れられなくても配信は始め、どのサイトがだめだったかを返す。空なら何も変えない', async (t) => {
+  const { control, fake, bus } = await setup(t, { timing: { outputMs: 300, outputCheckMs: 5 }, prepare: (f) => { f.titles.TwitchService.isPrepopulated = false; } });
+  await control.output('stream', true);
+  assert.equal(fake.log.some((x) => x.includes('UPDATE_STREAM_SETTINGS')), false);
+  await control.output('stream', false);
+
+  fake.keepTitles = true;
+  control.twitchTitle = async () => null; // ログインしていない
+  const r = await control.output('stream', true, { title: 'だめな題名' });
+  assert.equal(bus.state.streaming, true);
+  assert.deepEqual(r.titles.map((x) => x.ok), [false, false]);
+  assert.match(r.titles[0].error, /ログインしていません/);
+  assert.match(r.titles[1].error, /入りませんでした/);
+  assert.ok(fake.log.indexOf('TwitchService.prepopulateInfo') < fake.log.indexOf('TwitchService.UPDATE_STREAM_SETTINGS'), 'タグなどを受け取ってから入れる');
+});
+
+test('かんたん配信: 配信したまま画面が閉じたら、その場で配信の記録を閉じる。ほかの配信ソフトは、開いたままにする', (t) => {
+  for (const [id, closed] of [['studio', true], ['streamlabs', false]]) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-over-'));
+    const config = new Config(dir).load();
+    const bus = new Bus();
+    t.after(() => bus.close());
+    const sessions = new Sessions(dir);
+    const software = Object.assign(new EventEmitter(), { id, name: id });
+    new StreamControl({ config, bus, software, sessions, timing: { afterEndMs: 5 } });
+    sessions.start({});
+    bus.setState({ streaming: true });
+    software.emit('disconnected', 'x');
+    assert.equal(Boolean(sessions.list[0].endedAt), closed, id);
+    assert.equal(bus.state.streaming, false);
+  }
 });

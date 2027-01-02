@@ -68,12 +68,20 @@ export function parseRtmp(url) {
 
 const REFUSED = '送り先に断られました。鍵(ストリームキー)がちがうか、送り先でライブがまだ使えないか、ほかで配信中かもしれません。鍵をコピーし直してください';
 
+// 返事が来ないまま待ちきれなかったとき。どこで止まったかで、直す所がちがう
+const SILENT = {
+  link: '送り先につながりません。住所か、回線を確かめてください',
+  hello: '送り先にはつながりましたが、返事がありません。少し待ってから「もう一度つなぐ」を押してください',
+  key: '鍵(ストリームキー)を渡しましたが、返事がありません。鍵が古くなっているか、送り先の画面(X なら Live Studio)で前の配信が残っているのかもしれません。鍵をコピーし直してください',
+};
+
 // 1回のつながり。'closed' を1度だけ出す
 export class RtmpConnection extends EventEmitter {
-  constructor({ url, key, connect }) {
+  constructor({ url, key, connect, waitMs = WAIT_MS }) {
     super();
     this.to = parseRtmp(url);
     this.key = key;
+    this.waitMs = waitMs;
     this.connectImpl = connect || (({ secure, host, port }) => (secure ? tls.connect({ host, port, servername: host }) : net.connect({ host, port })));
     this.inChunk = 128;
     this.outChunk = 128;
@@ -101,7 +109,7 @@ export class RtmpConnection extends EventEmitter {
         this.live = true;
         resolve();
       };
-      this.timer = setTimeout(() => this.fail('送り先から返事がありません'), WAIT_MS);
+      this.timer = setTimeout(() => this.fail(SILENT[this.gaveKey ? 'key' : this.step ? 'hello' : 'link']), this.waitMs);
       s.setNoDelay?.(true);
       s.on('error', (err) => this.fail(`送り先につながりません(${err.code || '回線の問題'})`));
       s.on('close', () => this.fail(this.asked && !this.live ? REFUSED : '送り先との接続が切れました')); // YouTube は、鍵がちがうと返事をせずに切る
@@ -220,6 +228,7 @@ export class RtmpConnection extends EventEmitter {
   onCommand([name, n, info, arg]) {
     if (name === '_error') return this.fail('送り先に断られました');
     if (name === '_result' && n === 1) {
+      this.gaveKey = true;
       this.command(3, 0, 'releaseStream', 2, null, this.key);
       this.command(3, 0, 'FCPublish', 3, null, this.key);
       this.command(3, 0, 'createStream', 4, null);

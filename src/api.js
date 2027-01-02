@@ -1,6 +1,7 @@
 // 操作パネルから呼ばれる窓口(API)の一覧
 import fs from 'node:fs';
 import path from 'node:path';
+import { sendFile } from './util/sendfile.js';
 import { APP } from './names.js';
 import { HOMEPAGE } from './config.js';
 import { HttpApiError } from './server.js';
@@ -63,7 +64,7 @@ const SECRET_INPUTS = {
   },
 };
 
-export function registerApi({ srv, config, bus, control, scene, trial, studio, twitch, youtube, youtubeLive, x, discord, tts, alerts, analyzer, sessions, matches, scenes, videos, load, lag, speed, driverErrors, launcher, layouts, games, guide, reporter, home, port }) {
+export function registerApi({ srv, config, bus, control, scene, trial, sceneExport, studio, twitch, youtube, youtubeLive, x, discord, tts, alerts, analyzer, sessions, matches, scenes, videos, load, lag, speed, driverErrors, launcher, layouts, games, guide, reporter, home, port }) {
   const { route, prefixRoute } = srv;
   const s = () => config.settings;
 
@@ -196,7 +197,13 @@ export function registerApi({ srv, config, bus, control, scene, trial, studio, t
   });
 
   // ---- 配信 ----
-  route('GET', '/api/stream/titles', () => control.previewTitles());
+  route('GET', '/api/stream/titles', ({ query }) => control.previewTitles(str(query.title, 120).trim()));
+  // いまの題名を、送り先のサイトに入れる
+  route('POST', '/api/stream/title', async ({ body }) => {
+    const title = str(body.title, 120).trim();
+    if (!title) throw bad('配信タイトルを入れてください');
+    return { titles: await control.sendTitle(title) };
+  });
   route('POST', '/api/scene/set', ({ body }) => control.setScene(str(body.name, 100)));
   const needScene = () => {
     if (!scene().build) throw bad('かんたん配信では、シーンを作らなくて大丈夫です');
@@ -205,12 +212,13 @@ export function registerApi({ srv, config, bus, control, scene, trial, studio, t
   route('POST', '/api/scene/build', () => needScene().build());
   route('POST', '/api/scene/fit', () => needScene().fit());
   route('POST', '/api/scene/trial', () => needScene() && trial.build());
+  route('POST', '/api/scene/export', ({ body }) => sceneExport.run({ software: str(body.software, 20), kind: str(body.kind, 10), id: str(body.id, 40), afk: body.afk === true }));
 
   // ---- 配信・録画を始める・止める(どの配信ソフトでも。)----
   for (const kind of ['stream', 'record']) {
     route('POST', `/api/broadcast/${kind}`, ({ body }) => {
       if (typeof body.on !== 'boolean') throw bad('始めるか止めるかを選んでください');
-      return control.output(kind, body.on);
+      return control.output(kind, body.on, { title: str(body.title, 120).trim() });
     });
   }
 
@@ -221,6 +229,13 @@ export function registerApi({ srv, config, bus, control, scene, trial, studio, t
   };
   route('GET', '/api/studio/state', () => studio.state());
   route('GET', '/api/studio/windows', () => studio.windows(), { local: true });
+  route('GET', '/api/studio/screens', () => studio.screens(), { local: true });
+  // 画面をまるごと映す。見えてはいけないものも映るので、この PC からだけ
+  route('POST', '/api/studio/screen', async ({ body }) => {
+    if (!Number.isInteger(body.id)) throw bad('画面を選んでください');
+    await control.resolveGame();
+    return needStudio().reopen({ screen: body.id });
+  }, { local: true });
   route('POST', '/api/studio/open', async ({ body }) => {
     needStudio();
     if (!body.pid) await control.resolveGame();
@@ -368,6 +383,13 @@ export function registerApi({ srv, config, bus, control, scene, trial, studio, t
   route('GET', '/api/videos/cut', ({ query }) => videos.preview(str(query.file, 1000), query.noVoice === '1'));
   route('POST', '/api/videos/edit', ({ body }) => videos.edit(str(body.file, 1000), body.noVoice === true));
   route('POST', '/api/videos/edit/cancel', () => videos.editor.cancel());
+  route('POST', '/api/videos/watch', ({ body }) => videos.watch({ kind: str(body.kind, 20), id: str(body.id, 1000), index: Number.isInteger(body.index) ? body.index : 0 }));
+  // <video> は合言葉のヘッダーを付けられないので、合言葉の代わりに、1本だけに効く札で確かめる
+  route('GET', '/api/videos/play', ({ req, res, query }) => {
+    const file = videos.watching(str(query.t, 100));
+    if (!file) throw new HttpApiError(403, 'もう一度「中身を見る」を押してください');
+    return sendFile(req, res, file);
+  }, { auth: false });
   route('POST', '/api/videos/open', ({ body }) => videos.openFolder(str(body.file, 1000)));
   route('GET', '/api/videos/edit/check', async ({ res, query }) => {
     const data = await fs.promises.readFile(videos.checkImage(str(query.file, 1000)));

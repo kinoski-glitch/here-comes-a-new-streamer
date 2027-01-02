@@ -339,3 +339,18 @@ test('OBS: スマホから、配信と録画を始める・止める', async (t)
   fake.refuseStart = true;
   await assert.rejects(control.output('stream', true), /確かめられません/);
 });
+
+test('OBS: 送り先が Twitch のときだけ、始める前に Twitch の題名を変える', async (t) => {
+  const { control, fake } = await setup(t);
+  Object.assign(control.timing, { outputMs: 300, outputCheckMs: 5 });
+  const sent = [];
+  control.twitchTitle = async ({ title }) => (sent.push(title), {});
+  const r = await control.output('stream', true, { title: '新しい題名' });
+  assert.deepEqual(r.titles.map((x) => [x.site, x.ok]), [['twitch', true]]);
+  assert.equal(JSON.stringify(r).includes('secret-key'), false);
+  assert.match(sent[0], /新しい題名$/);
+  await control.output('stream', false);
+  fake.streamService = { streamServiceType: 'rtmp_common', streamServiceSettings: { service: 'YouTube - RTMPS' } };
+  assert.equal((await control.output('stream', true, { title: '別の題名' })).titles, undefined);
+  assert.equal(sent.length, 1);
+});

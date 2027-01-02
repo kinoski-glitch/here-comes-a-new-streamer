@@ -32,8 +32,9 @@ function run(cmd, args) {
 }
 
 export async function listProcesses() {
-  if (process.platform === 'win32') return parseTasklistCsv(await run('tasklist', ['/fo', 'csv', '/nh']));
-  return parsePsOutput(await run('ps', ['-A', '-o', 'comm=']));
+  const names = process.platform === 'win32' ? parseTasklistCsv(await run('tasklist', ['/fo', 'csv', '/nh'])) : parsePsOutput(await run('ps', ['-A', '-o', 'comm=']));
+  if (!names.size) throw new Error('動いているプログラムの一覧が読めませんでした'); // 空のはずはない。「ゲームなし」と取りちがえない
+  return names;
 }
 
 // Unreal Engine のゲームは、「名前.exe」から「名前-Win64-Shipping.exe」が動くことが多いので、どちらでも同じゲームとみなす

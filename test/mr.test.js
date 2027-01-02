@@ -285,6 +285,37 @@ test('OCR: 順番どおりに返し、止まったら待っている分を失敗
   await assert.rejects(ocr.read({ w: 1, h: 1, data: new Uint8Array(1) }), /動いていません/);
 });
 
+test('まとめ役: 一覧が読めないときや、窓の絵が届いているあいだは、読み取りをやめない', async (t) => {
+  const config = new Config(fs.mkdtempSync(path.join(os.tmpdir(), 'hub-mr-'))).load();
+  const bus = new Bus();
+  t.after(() => bus.close());
+  let clock = 0;
+  let begun = 0;
+  let find = async () => ({ exe: 'StreetFighter6.exe' });
+  const r = new MrReader({ config, bus, now: () => clock, findGame: () => find(), makeOcr: () => ({ async open() {}, async read() { return ''; }, close() {} }), capture: () => (begun++, { stop() {} }), timing: { checkMs: 1e6 } });
+  r.start();
+  t.after(() => r.stop());
+  await waitFor(() => begun === 1);
+  clock = 60000; // 絵も届いていない
+  find = async () => { throw new Error('時間切れ'); };
+  for (let i = 0; i < 5; i++) await r.tick();
+  assert.ok(r.job, '一覧が読めないだけなら、続ける');
+  find = async () => null;
+  r.lastFrame = clock;
+  for (let i = 0; i < 5; i++) await r.tick();
+  assert.ok(r.job, 'SF6 の窓から絵が届いていれば、続ける');
+  find = async () => ({ exe: 'StreetFighter6.exe' });
+  await r.tick();
+  find = async () => null;
+  clock = 120000;
+  await r.tick();
+  assert.ok(r.job, '見つからないのが1回だけなら、続ける');
+  await r.tick();
+  assert.equal(r.job, null);
+  assert.equal(bus.state.mrReader.status, 'wait');
+  assert.equal(begun, 1);
+});
+
 test('まとめ役: SF6 が動くと読み始め、勝敗を設定に入れ、切ると止まる', async (t) => {
   const config = new Config(fs.mkdtempSync(path.join(os.tmpdir(), 'hub-mr-'))).load();
   const bus = new Bus();

@@ -17,7 +17,7 @@ export const VERSION = PACKAGE.version;
 export const HOMEPAGE = PACKAGE.homepage || ''; // 公開している場所。決まるまでは空
 
 // 勝敗の数の名前(settings.mr と、配信の記録)
-export const MATCH_COUNTS = ['wins', 'losses', 'casualWins', 'casualLosses', 'hubWins', 'hubLosses', 'otherWins', 'otherLosses'];
+export const MATCH_COUNTS = ['wins', 'losses', 'casualWins', 'casualLosses', 'hubWins', 'hubLosses', 'roomWins', 'roomLosses', 'otherWins', 'otherLosses'];
 
 export const DEFAULTS = {
   appVersion: '', // この設定を最後に使った版
@@ -29,6 +29,7 @@ export const DEFAULTS = {
   studio: {
     ...STUDIO_SCENES, micSource: '',
     toTwitch: true, toYoutube: false, toSecond: false, secondName: 'X', secondUrl: '',
+    openYoutube: true, openX: true, // 配信を始めるときに、YouTube のライブ配信の画面と、X のライブスタジオを開く
     quality: '1080p60', // studio/studio.js の QUALITY
     micDevice: '', // 空なら Windows の決まり。none なら使わない
     micVolume: 1, micClean: true, gameVolume: 0.7,
@@ -125,9 +126,9 @@ export const DEFAULTS = {
   afk: { message: 'ただいま離席中', sub: 'すぐに戻ります', muteMic: true, muteCalls: true, minutes: 5 },
   clock: { showDate: true, showSeconds: true, showUptime: true },
   // auto: SF6 の画面から自動で読む / capture: 撮り方。window(ゲームの窓だけ)か screen(モニター全体)
-  // wins・losses はランクマッチ、casual はカジュアル、hub はバトルハブ、other は種類のわからない人との対戦
-  // lastKind は、最後に決着がついた種類(ranked・casual・hub・other)
-  mr: { visible: true, character: '', current: null, start: null, wins: 0, losses: 0, casualWins: 0, casualLosses: 0, hubWins: 0, hubLosses: 0, otherWins: 0, otherLosses: 0, lastKind: '', auto: true, capture: 'window' },
+  // wins・losses はランクマッチ、casual はカジュアル、hub はバトルハブ、room はカスタムルーム、other は種類のわからない人との対戦
+  // lastKind は、最後に決着がついた種類(ranked・casual・hub・room・other)
+  mr: { visible: true, character: '', current: null, start: null, wins: 0, losses: 0, casualWins: 0, casualLosses: 0, hubWins: 0, hubLosses: 0, roomWins: 0, roomLosses: 0, otherWins: 0, otherLosses: 0, lastKind: '', auto: true, capture: 'window' },
   // 待ち時間を切った動画で、相手の何を隠すか(name 名前 / comment コメント・称号 / club クラブ名)と、隠し方。mosaic か blur か black
   edit: { hide: { name: true, comment: true, club: true }, hideStyle: 'mosaic' },
   coach: { auto: true }, // 録画が終わったら、負けた場面を自動で探す(料金なし。)

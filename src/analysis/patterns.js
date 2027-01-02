@@ -145,6 +145,7 @@ export const KINDS = {
   other: (m) => isHuman(m) && !isRanked(m),
   casual: (m) => m.kind === 'casual',
   battlehub: (m) => m.kind === 'battlehub',
+  room: (m) => m.kind === 'room',
   practice: (m) => !isHuman(m),
   all: () => true,
 };

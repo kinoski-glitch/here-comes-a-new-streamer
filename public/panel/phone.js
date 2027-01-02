@@ -1,5 +1,6 @@
 // スマホの手元の画面。マイク・離席・チャット・視聴者数を1画面に出す
-import { store, on, emit, api, act, $, $$, connectEvents, formatDuration, recordOnly, wording, confirmBox } from './core.js';
+import { store, on, emit, api, act, $, $$, connectEvents, formatDuration, recordOnly, wording } from './core.js';
+import { initOnair, renderOnair } from './onair.js';
 import { chatItem, alertItem, setToggle, micView, afkText, spoilerView } from './live.js';
 import { lagSaved } from './lag.js';
 import { initChatSend, renderChatSend, renderViewers, usesYoutube } from './chatsend.js';
@@ -24,9 +25,7 @@ function render() {
   // かんたん配信は、配信の画面がまだでも、始めるときに自分で開く
   const can = linked || s.software?.id === 'studio';
   $('#onair').hidden = store.settings?.guide?.use === 'watch' && !s.streaming && !s.recording;
-  $('#btnStream').hidden = only;
-  outButton('#btnStream', s.streaming, '▶ 配信を始める', '■ 配信を止める', can);
-  outButton('#btnRecord', s.recording, '● 録画を始める', '■ 録画を止める', can);
+  renderOnair(up && can);
 
   const mic = micView(s);
   setToggle($('#btnMic'), mic);
@@ -46,34 +45,6 @@ function render() {
   lock($('#btnTtsSkip'), !up || !tts);
   renderChatSend(s);
   lock($('#btnChatSend'), !up);
-}
-
-function outButton(id, on, start, stop, can) {
-  const b = $(id);
-  if (!b.classList.contains('busy')) {
-    b.textContent = on ? stop : start;
-    b.classList.toggle('stop', Boolean(on));
-  }
-  lock(b, !up || !can);
-}
-
-// 配信・録画を始める・止める。録画を始めるときのほかは、押しまちがいのないように確かめる
-const ASK = {
-  streamOn: () => [`配信を始めますか?\n${store.state.software.id === 'studio' ? 'すぐに、見ている人に映ります。' : `${store.state.software.name} に残っている、前の題名と送り先で始まります。`}`, '配信を始める'],
-  streamOff: () => ['配信を止めますか?', '配信を止める', '配信を続ける'],
-  recordOff: () => ['録画を止めますか?', '録画を止める', '録画を続ける'],
-};
-function initOutput(id, kind, key) {
-  $(id).addEventListener('click', async (e) => {
-    const button = e.currentTarget;
-    const on = !store.state[key];
-    const ask = ASK[`${kind}${on ? 'On' : 'Off'}`]?.();
-    if (ask && !(await confirmBox(...ask))) return;
-    if (Boolean(store.state[key]) === on) return; // 聞いているあいだに、PC のほうで変わった
-    button.textContent = on ? '… 始めています' : '… 止めています';
-    await act(button, () => api(`/api/broadcast/${kind}`, { on }), { ok: `${kind === 'stream' ? '配信' : '録画'}を${on ? '始め' : '止め'}ました` });
-    render();
-  });
 }
 
 // 押している途中(busy)のボタンは、返事が来るまでそのまま
@@ -144,8 +115,7 @@ function fitKeyboard() {
 }
 
 async function start() {
-  initOutput('#btnStream', 'stream', 'streaming');
-  initOutput('#btnRecord', 'record', 'recording');
+  initOnair(render);
   press('#btnMic', '/api/mic/toggle');
   press('#btnAfk', '/api/afk/toggle', () => ({ minutes: store.settings?.afk?.minutes || 0 }));
   press('#btnSpoiler', '/api/spoiler/toggle');

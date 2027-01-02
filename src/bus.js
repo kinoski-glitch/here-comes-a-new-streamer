@@ -22,7 +22,7 @@ export class Bus extends EventEmitter {
       noRecording: false, // 配信しているのに録画していない
       liveSince: null,
       viewers: { twitch: null, youtube: null }, // わからないときは null
-      youtubeLive: { on: false, note: '' }, // YouTube の自分の配信が見つかっているか。note: うまくいかない理由
+      youtubeLive: { on: false, note: '', hidden: false }, // YouTube の自分の配信が見つかっているか。note: うまくいかない理由
       chatSend: 'off', // Twitch のチャットを打てるか。ok / scope(ログインのし直しが要る) / off
       scene: null,
       spoiler: { on: false, blurred: false, ready: false }, // ネタバレ隠し。ready: いまのシーンで使えるか
@@ -38,6 +38,7 @@ export class Bus extends EventEmitter {
         ai: { status: 'off', detail: '' },
       },
       game: { detected: null, current: null },
+      screenShare: false, // かんたん配信で、画面をまるごと映しているか
       layoutPick: null, // 手で選んだ画面の並び { kind, id, category }。category のゲームのあいだだけ使う
       mrReader: { status: 'off', detail: '', last: null }, // SF6 の画面から MR を読むしくみ
       lastRecording: null,

@@ -1,5 +1,5 @@
 // 「レイアウト」の画面: 見本の上で部品を動かして、ゲーム・ジャンル・型ごとの並びを直す
-import { on, api, act, el, $, toast, confirmBox } from './core.js';
+import { store, on, api, act, el, $, toast, confirmBox } from './core.js';
 import { current } from './nav.js';
 
 const SIZE = { horizontal: [1920, 1080], vertical: [1080, 1920] };
@@ -353,6 +353,33 @@ async function loadList(keep) {
   const others = list.games.filter((g) => !playing.includes(g));
   $('#layoutTarget').replaceChildren(...(playing.length ? [group('いま遊んでいるゲーム', 'title', playing)] : []), group('ジャンル(そのジャンルのゲーム全部)', 'genre', list.genres), group('型(その型のジャンル全部)', 'type', list.types), group('ゲーム(そのゲームだけ)', 'title', others));
   if (keep) $('#layoutTarget').value = keep;
+  const sel = $('#exportLayout');
+  const was = sel.value;
+  const some = (label, kind, items) => el('optgroup', { label }, items.map((x) => el('option', { value: JSON.stringify({ kind, id: x.id }), text: x.name })));
+  const files = [...new Map(list.games.filter((g) => g.id).map((g) => [g.id, g])).values()];
+  sel.replaceChildren(some('ゲーム', 'title', files), some('ジャンル', 'genre', list.genres));
+  if (was) sel.value = was;
+}
+
+// ---- 配信ソフトのシーンとして書き出す ----
+function exportNote(r, app) {
+  const out = [`● ${[r.made.length && `${r.made.map((n) => `「${n}」`).join('と')}を作りました`, r.fitted.length && `${r.fitted.map((n) => `「${n}」`).join('と')}を、今の並びに合わせ直しました`].filter(Boolean).join('。')}。${app} の画面で見てみてください`];
+  if (r.pick === 'game') out.push(`▲ どのゲームを映すかは、まだ決まっていません。${app} で「${r.source}」を開き、ウィンドウを選んでください`);
+  if (r.pick === 'screen') out.push(`▲ ${app} で「${r.source}」を開き、どの画面を映すか選んでください`);
+  if (r.missing.length) out.push(`▲ ${app} に見つからなかったので、入れていません: ${r.missing.join('、')}`);
+  if (r.unseen.length) out.push(`▲ まだ映っていないので、仮の位置に置きました: ${r.unseen.join('、')}。起動してから、もう一度押してください`);
+  return out;
+}
+
+async function exportScene() {
+  $('#exportResult').replaceChildren();
+  if (dirty()) throw new Error('レイアウトに、まだ保存していない直しがあります。先に「保存」を押すか、「元に戻す」で戻してください');
+  const { kind, id } = JSON.parse($('#exportLayout').value);
+  const to = $('#exportTo');
+  const app = { streamlabs: 'Streamlabs', obs: 'OBS' }[to.value];
+  if (kind === 'genre' && id.startsWith('screen') && !(await confirmBox('この並びは、パソコンの画面をまるごと映します。通知・メール・ストリームキーなど、その画面に出たものは全部映ります。作りますか?', '作る'))) return;
+  const r = await api('/api/scene/export', { software: to.value, kind, id, afk: $('#exportAfk').checked });
+  $('#exportResult').replaceChildren(...exportNote(r, app).map((text) => el('p', { class: 'hint', text })));
 }
 const ask = (q) => api(`/api/layouts/one?${new URLSearchParams(q)}`);
 
@@ -416,6 +443,12 @@ async function enter() {
 }
 
 export function initLayout() {
+  $('#btnExport').addEventListener('click', (e) => act(e.currentTarget, exportScene));
+  let guessed = false;
+  on('settings', () => { // いつもの配信ソフトを、はじめに選んでおく
+    if (!guessed && store.settings?.broadcast?.software === 'obs') $('#exportTo').value = 'obs';
+    guessed = true;
+  });
   const fail = (fn) => () => fn().catch((err) => toast(err.message, 'error'));
   $('#layoutFrame').addEventListener('load', showStage);
   $('#layoutHandles').addEventListener('pointerdown', grab);

@@ -283,6 +283,22 @@ test('ラグかった時刻: 残して消せる。押す前の2分間の重さ�
   assert.throws(() => lag.load('../settings'), /日付/);
 });
 
+test('一覧が読めなかったときは、ゲームなしとせず、前のまま記録する', async (t) => {
+  const bus = new Bus();
+  t.after(() => bus.close());
+  let find = async () => ({ exe: 'a.exe' });
+  const load = new LoadLog({ config: { settings: { load: { record: true, net: false }, game: { mappings: [] } } }, bus, dir: null, findGame: () => find(), gpu: () => ({ latest: () => ({}), stop() {} }), meter: () => () => ({}), timing: { checkMs: 1e6, sampleMs: 1e6 } });
+  load.start();
+  t.after(() => load.close());
+  await waitFor(() => load.job);
+  find = async () => { throw new Error('時間切れ'); };
+  await load.check();
+  assert.equal(load.game, true);
+  find = async () => null;
+  await load.check();
+  assert.equal(load.game, false);
+});
+
 test('プログラムの一覧は、数秒のあいだ使い回す。失敗したら次は調べ直す', async () => {
   let calls = 0;
   const read = async () => (calls++, new Set(['a.exe']));

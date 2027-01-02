@@ -11,7 +11,6 @@ html, body { height: 100%; overflow: hidden; }
 }
 .controls { flex: none; display: grid; gap: 8px; }
 .status { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
-.onair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .onair button { min-height: 48px; padding: 4px 6px; font-size: 16px; font-weight: 800; }
 .onair button.stop { border: 2.5px solid var(--bad); background: #3a0f17; }
 #live { font-size: 17px; font-variant-numeric: tabular-nums; }

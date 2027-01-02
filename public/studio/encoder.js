@@ -28,6 +28,32 @@ export class Ways {
   }
 }
 
+// 音の圧縮(AudioEncoder)は、入れた音の時刻に間があいても、すき間をつめて出す。PC が重くて音が抜けると、そのあとの音が先に進んだままになる。
+// だから、入れた音の長さと時刻をくらべて、抜けた分は無音を入れる。届く時刻は 20 ミリ秒ほどぶれるので、ずれが続いたときだけ直す。時刻はマイクロ秒
+export class SoundPace {
+  constructor({ rate = 48000, allowUs = 60000, look = 30 } = {}) {
+    Object.assign(this, { rate, allowUs, look, next: null, leads: [] });
+  }
+
+  // 次に入れる音の時刻と長さ(サンプルの数)。返すのは、先に入れる無音の長さ。-1 なら、音が余っているので、これは入れない
+  step(ts, frames) {
+    this.next ??= ts;
+    const lead = ts - this.next;
+    this.leads = [...this.leads, lead].slice(-this.look);
+    let silence = 0;
+    if (this.leads.length === this.look) {
+      if (Math.max(...this.leads) < -this.allowUs) return -1;
+      const least = Math.min(...this.leads);
+      if (least > this.allowUs) {
+        silence = Math.round((least * this.rate) / 1e6);
+        this.leads = [];
+      }
+    }
+    this.next += ((silence + frames) * 1e6) / this.rate;
+    return silence;
+  }
+}
+
 // 届いた映像・音の時刻を、手もとの時計に合わせる。
 // 止まった画面では、はじめの1枚に、少し前(0.25 秒ほど)の絵が届く。それを基準にすると、映像だけがずっと先の時刻になり、音とずれる。
 // だから、はじめの少しのあいだは null を返し(送らない)、いちばん遅れずに届いたものを基準にする。時刻はマイクロ秒

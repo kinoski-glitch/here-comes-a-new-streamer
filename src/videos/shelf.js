@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { voiceCredit } from '../tts/voices.js';
 import { makeDraft } from './draft.js';
 import { planCut } from './cut.js';
@@ -12,6 +13,8 @@ import { createLogger } from '../util/log.js';
 import { isOwnRecording } from '../studio/mp4.js';
 
 const log = createLogger('動画の整理');
+const TICKET_MS = 6 * 3600000; // 中身を見るための札の期限
+const TICKETS = 20;
 
 // Windows のエクスプローラーで、そのファイルを選んだ状態にして開く
 function showInFolder(file) {
@@ -23,6 +26,7 @@ export class Shelf {
   constructor({ config, bus, sessions, timelines, scenes, analyzer, youtube, store, uploader, editor, voice, recordDirs = async () => [], recordingNow = () => null, trash = { binInfo, putInBin }, show = showInFolder }) {
     Object.assign(this, { config, bus, sessions, timelines, scenes, analyzer, youtube, store, uploader, editor, voice, recordDirs, recordingNow, trash, show });
     this.removing = false;
+    this.tickets = new Map(); // 札 -> { file, until }
   }
 
   // 配信ソフトから「録画が終わった」と知らせが来たとき
@@ -198,6 +202,47 @@ export class Shelf {
   async openFolder(file) {
     this.show((await this.findAny(file)).file);
     return { ok: true };
+  }
+
+  // ---- 中身を見る ----
+  // 場面の動画の、見る順番と名前
+  sceneList(id) {
+    const run = this.scenes.load(id);
+    if (!run) throw new Error('その場面の動画は一覧にありません。一覧を読み直してください');
+    const files = new Map(this.scenes.videos(id).files.map((f) => [path.parse(f).name, f]));
+    const label = (x, what) => `${x.match}試合目・ラウンド${x.round} ${what}`;
+    return [...(run.rounds || []).map((r) => ({ ...r, label: label(r, '全体') })), ...run.scenes.map((s) => ({ ...s, label: label(s, `体力 ${s.before}% → ${s.after}%`) }))]
+      .filter((x) => files.has(x.id))
+      .sort((a, b) => a.match - b.match || a.round - b.round || a.from - b.from)
+      .map((x) => ({ file: files.get(x.id), label: x.label }));
+  }
+
+  // その1本だけを見られる札を渡す。場面の動画は index 本目
+  async watch({ kind, id, index = 0 }) {
+    let file;
+    let more = {};
+    if (kind === 'scenes') {
+      const list = this.sceneList(id);
+      if (!list[index]) throw new Error('見られる場面の動画がありません');
+      ({ file } = list[index]);
+      more = { index, count: list.length, label: list[index].label };
+    } else {
+      ({ file } = kind === 'edit' ? this.edits().find((e) => e.file === id) || {} : await this.find(id));
+      if (!file) throw new Error('その動画は一覧にありません。一覧を読み直してください');
+      if (this.writing(file)) throw new Error('この録画は、まだ録画の途中です。終わると見られます');
+    }
+    const now = Date.now();
+    for (const [t, x] of this.tickets) if (x.until < now) this.tickets.delete(t);
+    while (this.tickets.size >= TICKETS) this.tickets.delete(this.tickets.keys().next().value);
+    const ticket = randomBytes(24).toString('base64url');
+    this.tickets.set(ticket, { file, until: now + TICKET_MS });
+    return { ticket, ...more };
+  }
+
+  // 札のファイル。期限切れや知らない札なら null
+  watching(ticket) {
+    const x = this.tickets.get(ticket);
+    return x && x.until >= Date.now() ? x.file : null;
   }
 
   // ---- 消す ----

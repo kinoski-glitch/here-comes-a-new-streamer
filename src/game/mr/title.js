@@ -2,6 +2,9 @@
 // 飾り文字は OCR で読めないので、「MATCH」の字の色と形だけを見る。試合中の読み取りと、録画の読み取りの両方が使う。
 import { offset } from './image.js';
 
+// 画面で見分けた、ランクマッチではない種類
+export const isNamed = (kind) => ['casual', 'battlehub', 'room'].includes(kind);
+
 // ---- 乱入演出が大きな文字のとき ----
 // 字の縦の線が通る所と、線の間。ゲームの画面を 1440×810 にそろえたときの、左上が AREA の位置
 export const AREA = { x: 0, y: 611, w: 560, h: 34 };
@@ -13,11 +16,11 @@ const RULES = { near: 36, stroke: 0.9, gap: 0.9, sure: 0.95, loose: 0.7, bright:
 
 // ---- 乱入演出が「VS」タイプのとき ----
 // 下のまん中の小さな「○○ MATCH」の「MATCH」。左の単語の長さで横にずれるので、SHIFTS だけずらして探す
-export const SMALL = { x: 716, y: 700, w: 352, h: 46 };
+export const SMALL = { x: 672, y: 700, w: 396, h: 46 };
 const STEMS = [[756, 762], [785, 790], [801, 806], [823, 830], [851, 856], [877, 883], [917, 922], [939, 944]];
 const SIDES = [[731, 745], [839, 843], [864, 868], [953, 963]];
 const SMALL_ROWS = [703, 709, 726, 731, 736, 742];
-const SHIFTS = Array.from({ length: 53 }, (_, i) => i * 2 - 10);
+const SHIFTS = Array.from({ length: 73 }, (_, i) => i * 2 - 50);
 
 const spots = (spans, y) => spans.flatMap(([a, b]) => [0, 1, 2, 3].map((i) => [Math.round(a + ((b - a) * i) / 3), y]));
 // toOffset(x, y) で、画像の中の位置に直しておく
@@ -31,10 +34,11 @@ function kindOf([r, g, b]) {
   if (r === max && g < 0.55 * r && b < 0.6 * r) return 'ranked'; // 赤
   if (b === max && r < 0.65 * b && g > 0.45 * b && g < 0.85 * b) return 'battlehub'; // 青
   if (r === max && g > 0.7 * r && b < 0.68 * r) return 'casual'; // 黄色
+  if (b === max && r > 0.65 * b && r < 0.95 * b && g < 0.7 * r) return 'room'; // 紫(カスタムルーム)
   return 'unknown';
 }
 
-// ranked・battlehub・casual。形は合うが知らない色なら unknown、この画面でなければ null
+// ranked・battlehub・casual・room。形は合うが知らない色なら unknown、この画面でなければ null
 function read(f, rows, isBgr) {
   let strokes = 0;
   let gaps = 0;
@@ -63,7 +67,9 @@ const smallPoints = (toOffset) => SHIFTS.map((shift) => {
   const at = (spans, inner) => SMALL_ROWS.flatMap((y) => spans.flatMap(([a, b]) => inner.map((k) => toOffset(Math.round(a + (b - a) * k) + shift - SMALL.x, y - SMALL.y))));
   return { stems: at(STEMS, [0.2, 0.8]), sides: at(SIDES, [0.5]) };
 });
+// ずらす途中で、字のあいだの背景が「字」に見えることがある。知っている色の所を先に選ぶ
 function readSmall(f, tries, isBgr) {
+  let found = null;
   for (const { stems, sides } of tries) {
     const color = [0, 1, 2].map((c) => f[stems[0] + c]);
     if (Math.max(...color) < RULES.bright) continue;
@@ -71,9 +77,10 @@ function readSmall(f, tries, isBgr) {
     for (const p of stems) if (far(f, p, color) >= RULES.near && ++miss > stems.length * (1 - RULES.stroke)) break;
     if (miss > stems.length * (1 - RULES.stroke)) continue;
     if (sides.filter((p) => far(f, p, color) < RULES.near).length > sides.length * (1 - RULES.gap)) continue;
-    return smallKind(isBgr ? color.reverse() : color);
+    found = smallKind(isBgr ? color.reverse() : color);
+    if (found !== 'unknown') return found;
   }
-  return null;
+  return found;
 }
 
 // 試合中に撮っている画面(image.js の帯。青・緑・赤の順)

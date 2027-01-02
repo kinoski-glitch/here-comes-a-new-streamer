@@ -22,6 +22,13 @@ export function summarizeStatus(model) {
 
 const audioOf = (x) => ({ id: x.sourceId, name: x.name, muted: Boolean(x.muted), mic: String(x.sourceId).startsWith('wasapi_input_capture') });
 
+// 題名を覚えている所。x は、Streamlabs の中では twitter
+const TITLES = [
+  { site: 'twitch', key: 'twitch', service: 'TwitchService' },
+  { site: 'x', key: 'twitter', service: 'TwitterPlatformService' },
+  { site: 'youtube', key: 'youtube', service: 'YoutubeService' },
+];
+
 export class StreamlabsSoftware extends EventEmitter {
   id = 'streamlabs';
   name = 'Streamlabs';
@@ -88,6 +95,21 @@ export class StreamlabsSoftware extends EventEmitter {
   // 命令は「切りかえ」しかない。今の状態は、呼ぶ側(control.js)が先に確かめる
   output(kind) {
     return this.client.call('StreamingService', kind === 'stream' ? 'toggleStreaming' : 'toggleRecording');
+  }
+
+  async titleSites() {
+    const saved = (await this.client.call('StreamSettingsService', 'state'))?.goLiveSettings?.platforms || {};
+    return TITLES.filter((t) => saved[t.key]?.enabled).map((t) => t.site);
+  }
+
+  // 始めるときに使う題名を差しかえる。入ったかを、読み直して確かめる
+  async setTitle(site, title, category) {
+    const { service } = TITLES.find((t) => t.site === site);
+    // まだ Twitch から受け取っていないと、空のタグなどで上書きしてしまう
+    if (site === 'twitch' && !(await this.client.call(service, 'state'))?.isPrepopulated) await this.client.call(service, 'prepopulateInfo');
+    const game = site === 'twitch' && category ? { game: category.name, gameName: category.name, gameId: category.id } : {};
+    await this.client.call(service, 'UPDATE_STREAM_SETTINGS', { title, ...game });
+    if ((await this.client.call(service, 'state'))?.settings?.title !== title) throw new Error('Streamlabs にタイトルが入りませんでした');
   }
 
   async status() {

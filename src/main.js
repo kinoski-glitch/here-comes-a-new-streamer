@@ -13,6 +13,7 @@ import { ObsClient } from './obs/client.js';
 import { backupObsScenes } from './obs/files.js';
 import { ObsSceneBuilder } from './obs/scene.js';
 import { TrialScene, studioLayout } from './broadcast/trial.js';
+import { SceneExport } from './broadcast/export.js';
 import { detectGame, recentProcesses } from './game/detect.js';
 import { Games } from './game/games.js';
 import { Software } from './broadcast/software.js';
@@ -108,6 +109,7 @@ export async function startHub(options = {}) {
       const game = await control.resolveGame();
       await twitch.updateChannel({ title: control.titleFor('twitch', game), category: game?.category });
     },
+    youtubeReady: () => youtubeLive.ready(),
     layout: () => studioLayout(studioView(layouts.resolve(layoutWant(bus.state)), config.settings)),
     ...(options.studio || {}),
   });
@@ -125,9 +127,10 @@ export async function startHub(options = {}) {
   const discord = new Discord({ config, ...(options.discord || {}) });
   const tts = new TtsReader({ config, bus, ...(options.tts || {}) });
   const alerts = new Alerts({ config, bus, tts });
-  const control = new StreamControl({ config, bus, software, discord, sessions, gameDetector: () => detectGame(games.own()), ...(options.control || {}) });
+  const twitchTitle = (want) => (twitch.isLoggedIn() ? twitch.updateChannel(want) : null);
+  const control = new StreamControl({ config, bus, software, discord, sessions, twitchTitle, gameDetector: () => detectGame(games.own()), ...(options.control || {}) });
   if (!options.demo) new Viewers({ bus, twitch, ...(options.viewers || {}) });
-  const youtubeLive = new YouTubeLive({ config, bus, youtube, off: options.demo, file: options.demo ? null : path.join(dataDir, 'youtube-use.json'), onAlert: (a) => alerts.handle(a), refused: () => studio.outs.some((o) => o.target.id === 'youtube' && o.state === 'failed'), ...(options.youtubeLive || {}) });
+  const youtubeLive = new YouTubeLive({ config, bus, youtube, off: options.demo, file: options.demo ? null : path.join(dataDir, 'youtube-use.json'), onAlert: (a) => alerts.handle(a), refused: () => studio.outs.some((o) => o.target.id === 'youtube' && o.state === 'failed'), renew: () => studio.renewYoutube(), ...(options.youtubeLive || {}) });
   const matches = new MatchLog({ dir: options.demo ? null : path.join(dataDir, 'matches'), bus });
   const mrReader = new MrReader({ config, bus, matches, ...(options.mrReader || {}) });
   const sceneBuilders = {
@@ -141,6 +144,15 @@ export async function startHub(options = {}) {
     refreshGame: () => control.resolveGame(),
     onSpoiler: () => tts.clear(),
     ...(options.trial || {}),
+  });
+  const sceneExport = new SceneExport({
+    software, bus, layouts, port, builders: sceneBuilders, off: options.demo,
+    exe: () => trial.exe,
+    exeFor: (categories) => {
+      const g = games.all().find((x) => x.exe && categories.some((c) => c.toLowerCase() === String(x.category || x.name).toLowerCase()));
+      return g?.exe || null;
+    },
+    ...(options.sceneExport || {}),
   });
   const launcher = new Launcher({ config, bus, onEngineReady: () => tts.checkEngine(), softwareReady: () => software.connected, ...(options.demo ? demoLaunchOptions() : {}), ...(options.launcher || {}) });
   const controllers = new ControllerLog(options.demo ? null : path.join(dataDir, 'controller-log.json'));
@@ -232,7 +244,7 @@ export async function startHub(options = {}) {
   const guide = new Guide({ config, recordDirs, ...(options.guide || {}) });
   const reporter = new Reporter({ config, bus, studio, software, guide, installed: options.tray === true, ...(options.report || {}) });
   const srv = createServer({ config, bus, port, onPhone: () => options.onPhone?.() });
-  registerApi({ srv, config, bus, control, scene: () => sceneBuilders[software.id], trial, studio, twitch, youtube, youtubeLive, x, discord, tts, alerts, analyzer, sessions, matches, scenes, videos, load, lag, speed, driverErrors: options.driverErrors || (options.demo ? demoDriverErrors(load) : driverErrors), launcher, layouts, games, guide, reporter, home: () => (options.demo ? demoHome() : homeView({ sessions, matches, videos: store, scenes })), port });
+  registerApi({ srv, config, bus, control, scene: () => sceneBuilders[software.id], trial, sceneExport, studio, twitch, youtube, youtubeLive, x, discord, tts, alerts, analyzer, sessions, matches, scenes, videos, load, lag, speed, driverErrors: options.driverErrors || (options.demo ? demoDriverErrors(load) : driverErrors), launcher, layouts, games, guide, reporter, home: () => (options.demo ? demoHome() : homeView({ sessions, matches, videos: store, scenes })), port });
   await srv.listen();
 
   tts.publishState();

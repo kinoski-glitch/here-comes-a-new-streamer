@@ -8,7 +8,7 @@ import { APP, OLD_BASE, RECORD_FOLDER, STUDIO_SCENES } from '../names.js';
 import { Mp4Writer } from './mp4.js';
 import { Publisher } from './publisher.js';
 import { parseRtmp } from './rtmp.js';
-import { ASKED, appAudio, ask, listWindows, minimize, openBrowser, padInput } from './windows.js';
+import { ASKED, appAudio, ask, listScreens, listWindows, minimize, openBrowser, openPage, padInput } from './windows.js';
 import { createLogger } from '../util/log.js';
 
 const log = createLogger('かんたん配信');
@@ -32,9 +32,18 @@ const SOUNDS = [
   { id: 'mic', name: 'マイク', mic: true },
   { id: 'game', name: 'ゲームの音', mic: false },
 ];
-const TIMING = { lostMs: 10000, blurMs: 2000, configMs: 8000, checkMs: 1000, audioRetryMs: 5000, againMs: 30000, adaptMs: 5000, followMs: 5000, closeAgainMs: 60000, readyMs: 25000, pickMs: 120000, micMs: 4000, liveMs: 18000, stepMs: 200, shotMs: 1000 };
+const TIMING = { lostMs: 10000, blurMs: 2000, configMs: 8000, checkMs: 1000, audioRetryMs: 5000, againMs: 30000, adaptMs: 5000, followMs: 5000, closeAgainMs: 60000, readyMs: 25000, pickMs: 120000, micMs: 4000, liveMs: 18000, stepMs: 200, shotMs: 1000, slotMs: 30000, slotBlindMs: 15000, slotStepMs: 3000, renewMs: 10000 };
 const FOLLOW_TRIES = 24; // ゲームを始めてから窓が出るまで、5秒おきに2分ほど待つ
 const WAYS = ['prefer-hardware', 'no-preference', 'prefer-software']; // 圧縮のしかた(public/studio/studio.js)
+const YOUTUBE_LIVE = 'https://www.youtube.com/livestreaming';
+const X_LIVE = 'https://x.com/i/live-studio';
+const isX = (url) => {
+  try {
+    return /(^|\.)x\.com$/.test(new URL(String(url).replace(/^rtmps?:/, 'https:')).hostname);
+  } catch {
+    return false;
+  }
+};
 const STEPS = ['start', 'game', 'pick', 'self', 'press', 'ready']; // 準備のどこにいるか(public/studio/studio.js)
 const WORK_MS = 10000; // PC が追いついているかは、この間のコマで見る
 const HEAVY = 0.05; // 捨てたコマが、これをこえたら「追いついていない」
@@ -75,11 +84,11 @@ export class StudioSoftware extends EventEmitter {
   name = 'かんたん配信';
   opens = true;
 
-  // twitchKey: Twitch から配信の鍵を受け取る / twitchTitle: Twitch のタイトルとゲーム名を入れる / layout: いまのゲームの並び
-  constructor({ config, bus, port, dataDir, twitchKey, twitchTitle = async () => {}, layout, tools = {}, connect, timing = {} }) {
+  // twitchKey: Twitch から配信の鍵を受け取る / twitchTitle: Twitch のタイトルとゲーム名を入れる / youtubeReady: YouTube の枠が映像を待っているか(わからなければ null)/ layout: いまのゲームの並び
+  constructor({ config, bus, port, dataDir, twitchKey, twitchTitle = async () => {}, youtubeReady = async () => null, layout, tools = {}, connect, timing = {} }) {
     super();
-    Object.assign(this, { config, bus, port, dataDir, twitchKey, twitchTitle, layout, connect });
-    this.tools = { openBrowser, ask, listWindows, appAudio, padInput, minimize, freeBytes, now: () => Date.now(), ...tools };
+    Object.assign(this, { config, bus, port, dataDir, twitchKey, twitchTitle, youtubeReady, layout, connect });
+    this.tools = { openBrowser, openPage, ask, listWindows, listScreens, appAudio, padInput, minimize, freeBytes, now: () => Date.now(), ...tools };
     this.timing = { ...TIMING, ...timing };
     this.scene = 'main';
     this.muted = { mic: false, game: false };
@@ -91,7 +100,7 @@ export class StudioSoftware extends EventEmitter {
     this.previewUntil = 0;
     this.preview = null; // パネルの小窓に出す絵 { data, n: 番号, at }
     this.blur = false;
-    this.target = null; // 映しているゲームの窓 { pid, exe, title }
+    this.target = null; // 映しているもの { pid, exe, title }。画面の共有なら screen(画面の番号)もある。そのときの pid は、遊んでいるゲーム(音のため)
     this.listeners = new Set();
     this.rate = 1; // 回線に合わせて下げた割合
     this.opening = false;
@@ -189,25 +198,31 @@ export class StudioSoftware extends EventEmitter {
   }
 
   // ---- 配信の画面を開く ----
-  // pid: パネルで選んだ窓。なければ、遊んでいるゲームの窓を探す
+  // screen: パネルで選んだ画面(モニター)の番号。pid: パネルで選んだ窓。なければ、遊んでいるゲームの窓を探す
   // keep: 遊んでいるゲームの窓がなければ、前に映していた窓をまた映す
-  async open({ pid, keep = this.want.stream || this.want.record } = {}) {
+  async open({ pid, screen, keep = this.want.stream || this.want.record } = {}) {
     if (this.opening) throw new Error('いま開いているところです');
     this.opening = true;
     try {
-      const list = await this.tools.listWindows();
+      const same = keep && !pid && screen === undefined ? this.target?.screen : undefined; // 共有している画面を、また映す
+      const want = screen ?? same;
+      const [list, screens] = await Promise.all([this.tools.listWindows(), want === undefined ? [] : this.tools.listScreens()]);
       const names = this.gameNames();
+      const shared = screens.find((x) => x.id === want);
+      if (screen !== undefined && !shared) throw new Error('その画面は、もうありません。選び直してください');
       this.follow = { exe: names[0], left: pid ? 0 : FOLLOW_TRIES, at: this.tools.now() }; // 手で選んだ窓は、ゲームが変わるまで変えない
       const before = keep ? this.target?.pid : null;
       const byPid = (id) => list.find((w) => w.pid === id);
-      this.target = (pid ? byPid(pid) : list.find((w) => names.includes(w.exe.toLowerCase())) || (before && byPid(before))) || null;
+      const playing = list.find((w) => names.includes(w.exe.toLowerCase()));
+      this.target = (shared ? { pid: playing?.pid ?? null, exe: '', title: shared.title, screen: shared.id, no: shared.no } : pid ? byPid(pid) : playing || (before && byPid(before))) || null;
       if (pid && !this.target) throw new Error('その窓は、もうありません。選び直してください');
       this.closeWindow();
+      this.shareScreen(screen !== undefined);
       if (!this.want.stream) this.stopAsking();
       this.greeted = false;
       this.closed = null;
       const profile = path.join(this.dataDir, 'studio-browser');
-      const child = this.tools.openBrowser({ url: `http://127.0.0.1:${this.port}/studio/`, profile, title: this.target?.title });
+      const child = this.tools.openBrowser({ url: `http://127.0.0.1:${this.port}/studio/`, profile, ...(shared ? { screen: shared.no } : { title: this.target?.title }) });
       this.child = child;
       child.on?.('error', (err) => log.warn('配信の画面を開けませんでした', err.message));
       child.on?.('exit', (code) => {
@@ -216,10 +231,23 @@ export class StudioSoftware extends EventEmitter {
         if (code === 0 && this.greeted) this.closedByHand(); // 落ちたときは 0 以外。check() が開き直す
       });
       this.playAudio();
-      return { game: this.target ? { exe: this.target.exe, title: this.target.title } : null };
+      return { game: this.brief() };
     } finally {
       this.opening = false;
     }
+  }
+
+  brief() {
+    const t = this.target;
+    return t && { exe: t.exe, title: t.title, ...(t.screen === undefined ? {} : { screen: true }) };
+  }
+
+  // 画面の共有を始めた・やめたことを、画面の並びに伝える。picked: いま人が選んだ(前に選んだ並びは忘れる)
+  shareScreen(picked = false) {
+    const on = this.target?.screen !== undefined;
+    if (on === this.bus.state.screenShare && !picked) return;
+    this.bus.setState({ screenShare: on, ...(picked ? { layoutPick: null } : {}) });
+    this.bus.publish('layout', {});
   }
 
   // 窓を × で閉じた。録画だけなら止める。配信中は1回だけ開き直し、すぐまた閉じたら止める
@@ -228,7 +256,7 @@ export class StudioSoftware extends EventEmitter {
     const now = this.tools.now();
     if (stream && now - this.keptAt > this.timing.closeAgainMs) {
       this.keptAt = now;
-      this.reopen().catch(() => this.lost('配信の画面を開き直せませんでした'));
+      this.reopen({}, '画面が閉じられたため').catch(() => this.lost('配信の画面を開き直せませんでした'));
       this.ask({ text: '配信の画面が閉じられたので、開き直しています。\n配信は続いています。止めますか?', close: 'このまま続ける', action: '配信を止める' }, () => this.want.stream && this.stopStream());
       return;
     }
@@ -280,10 +308,14 @@ export class StudioSoftware extends EventEmitter {
     return this.tools.listWindows();
   }
 
+  async screens() {
+    return (await this.tools.listScreens()).map(({ id, title }) => ({ id, title }));
+  }
+
   // ---- ゲームの音 ----
   playAudio() {
     this.stopAudio();
-    if (!this.target) return;
+    if (!this.target?.pid) return;
     const { pid } = this.target;
     const child = this.tools.appAudio(pid);
     this.audio = child;
@@ -361,7 +393,7 @@ export class StudioSoftware extends EventEmitter {
       encode: this.want.stream || this.want.record,
       quality: { ...q, videoKbps: Math.round(q.videoKbps * this.rate) },
       layout: this.layout(),
-      game: this.target ? { title: this.target.title } : null,
+      game: this.target ? { title: this.target.title, screen: this.target.screen ?? null, auto: this.target.screen === undefined || Boolean(this.target.no) } : null,
       mic: { device: s.micDevice, volume: s.micVolume, clean: s.micClean },
       gameVolume: s.gameVolume,
       face: s.face,
@@ -404,7 +436,11 @@ export class StudioSoftware extends EventEmitter {
       this.emit('blur');
     }
     this.noteWork(info.work || {});
-    if (this.page.ready) this.again = null;
+    if (this.page.ready && this.greeted) this.again = null; // 開き直すあいだの、前の画面の返事では終わりにしない
+    if (this.page.ready && this.target?.screen !== undefined && !this.page.micAsk && this.child?.pid && this.tidied !== this.child) {
+      this.tidied = this.child; // 配信の画面が、自分の中に映りこまないように
+      this.tools.minimize(this.child.pid);
+    }
     if (this.page.ready && !this.connected) {
       this.connected = true;
       this.emit('connected');
@@ -432,7 +468,7 @@ export class StudioSoftware extends EventEmitter {
 
   state() {
     return {
-      open: Boolean(this.page), closed: this.closed, ready: this.connected, page: this.page, game: this.target ? { exe: this.target.exe, title: this.target.title } : null,
+      open: Boolean(this.page), closed: this.closed, ready: this.connected, page: this.page, game: this.brief(),
       sound: this.soundAt ? this.tools.now() - this.soundAt < 3000 : false,
       stream: this.want.stream, record: Boolean(this.writer), file: this.writer?.file || null, seconds: Math.round(this.writer?.seconds || 0),
       outs: this.outs.length ? this.outs.map((o) => o.view()) : this.past, rate: this.rate, heavy: Boolean(this.heavy) && (this.want.stream || this.want.record), way: this.way, diskMinutes: this.writer && this.disk.minutes !== null && this.disk.minutes < DISK.tellMin ? this.disk.minutes : null, recordNote: this.recordNote, recordDir: this.s.recordDir || defaultRecordDir(),
@@ -446,7 +482,7 @@ export class StudioSoftware extends EventEmitter {
     if (this.again) {
       if (now - this.again > this.timing.againMs) this.lost('配信の画面を開き直せませんでした');
     } else if (this.page && now - this.seen > this.timing.lostMs) {
-      if (this.want.stream || this.want.record) this.reopen().catch(() => this.lost('配信の画面を開き直せませんでした'));
+      if (this.want.stream || this.want.record) this.reopen({}, '画面から知らせが来なくなったため').catch(() => this.lost('配信の画面を開き直せませんでした'));
       else this.lost('配信の画面が閉じました。使うときは、もう一度開いてください');
     }
     this.adapt();
@@ -454,12 +490,20 @@ export class StudioSoftware extends EventEmitter {
     this.followGame().catch((err) => log.warn('ゲームの窓を変えられませんでした', err.message));
   }
 
-  async reopen(options) {
+  // why: 記録に残すわけ。あとで途切れたわけを調べられるように
+  async reopen(options, why = 'パネルで「開き直す」か窓を選んだため') {
+    const { again, greeted } = this;
     if (this.want.stream || this.want.record) {
       this.again = this.tools.now();
-      log.warn('配信の画面を開き直して、続けます');
+      this.greeted = false; // 新しい画面の返事を待つ
+      log.warn('配信の画面を開き直して、続けます', why);
     }
-    return this.open(options);
+    try {
+      return await this.open(options);
+    } catch (err) {
+      Object.assign(this, { again, greeted }); // 開き直せなかった。前の画面のまま
+      throw err;
+    }
   }
 
   // いまのゲームの、窓を持っているかもしれないプログラムの名前
@@ -479,7 +523,12 @@ export class StudioSoftware extends EventEmitter {
     f.left -= 1;
     f.at = now;
     const list = await this.tools.listWindows();
-    if (list.some((w) => names.includes(w.exe.toLowerCase()))) await this.reopen();
+    const found = list.find((w) => names.includes(w.exe.toLowerCase()));
+    if (found && this.target?.screen !== undefined) {
+      if (this.target.pid === found.pid) return;
+      this.target.pid = found.pid; // 画面の共有中は、映すものは変えずに、ゲームの音だけを足す
+      this.playAudio();
+    } else if (found) await this.reopen({}, 'ゲームが変わったため');
   }
 
   lost(reason) {
@@ -493,6 +542,8 @@ export class StudioSoftware extends EventEmitter {
     this.heavy = false;
     this.way = null;
     this.stopPad();
+    if (!this.child && this.target?.screen !== undefined) this.target = null; // 次は、選び直すまで共有しない
+    this.shareScreen();
     if (!this.connected) return this.tell();
     this.connected = false;
     this.endRecord();
@@ -586,7 +637,11 @@ export class StudioSoftware extends EventEmitter {
       await this.waitHead();
       if (!this.want.stream) return this.state();
       this.outs = list.map((t) => this.publisher(t));
-      for (const o of this.outs) o.start(this.head);
+      const slot = this.openPages();
+      for (const o of this.outs) {
+        if (o.target.id !== 'youtube' || !slot) o.start(this.head);
+        else slot.then(() => this.outs.includes(o) && o.start(this.head));
+      }
     } catch (err) {
       this.want.stream = false;
       this.show();
@@ -595,6 +650,43 @@ export class StudioSoftware extends EventEmitter {
     if (this.s.record && !this.want.record) await this.startRecord().catch((err) => log.warn('録画を始められませんでした', err.message));
     this.tell();
     return this.state();
+  }
+
+  // 各サイトの、配信の管理の画面を開く。開くだけで、操作はしない。YouTube の枠を待つときは、待ち終わる約束を返す
+  openPages() {
+    const show = (url, name) => this.tools.openPage(url, this.target?.pid).then(() => true, (err) => (log.warn(`${name} の画面を開けませんでした。配信は続けます`, err.message), false));
+    const x = this.s.toSecond && this.s.openX && isX(this.s.secondUrl);
+    if (!this.s.toYoutube || !this.s.openYoutube) {
+      if (x) show(X_LIVE, 'X');
+      return null;
+    }
+    const slot = this.youtubeSlot(show(YOUTUBE_LIVE, 'YouTube'));
+    if (x) slot.then(() => this.want.stream && show(X_LIVE, 'X')); // 人が操作する X の画面を、前にする
+    return slot;
+  }
+
+  // YouTube は、画面を開いて枠ができたあとに映像が届くと、自動で公開される。先に送ると、始まらない
+  async youtubeSlot(page) {
+    const t = this.timing;
+    let failed = false;
+    page.then((ok) => (failed = !ok));
+    for (let past = 0; past < t.slotMs && this.want.stream && !failed; past += t.slotStepMs) {
+      const ready = await this.youtubeReady().catch(() => null);
+      if (ready || (ready === null && past >= t.slotBlindMs)) return;
+      await new Promise((r) => setTimeout(r, t.slotStepMs));
+    }
+  }
+
+  // YouTube だけを、間をあけてつなぎ直す
+  renewYoutube() {
+    const at = this.outs.findIndex((o) => o.target.id === 'youtube' && o.state === 'live');
+    const t = this.targets().find((x) => x.target.id === 'youtube');
+    if (!this.want.stream || at < 0 || !t) return;
+    this.outs[at].stop();
+    const o = this.publisher(t);
+    this.outs[at] = o;
+    setTimeout(() => this.outs.includes(o) && o.start(this.head), this.timing.renewMs).unref?.();
+    this.tell();
   }
 
   publisher({ target, getKey }) {

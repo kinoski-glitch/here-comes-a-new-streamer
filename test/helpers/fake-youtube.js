@@ -60,6 +60,7 @@ export class FakeYouTube {
     }
     if (!req.headers.authorization || (this.goodToken && req.headers.authorization !== `Bearer ${this.goodToken}`)) return fail(401, 'authError');
     if (url.pathname === '/v3/channels') return json(200, { items: [{ id: 'UC1', snippet: { title: 'テストch' }, status: { longUploadsStatus: this.long } }] });
+    if (url.pathname === '/v3/liveBroadcasts' && url.searchParams.get('broadcastStatus') === 'upcoming') return json(200, { items: this.slots || [] }); // 映像を待っている枠
     if (url.pathname === '/v3/liveBroadcasts') return json(200, { items: this.live ? [{ id: this.live.id, snippet: { liveChatId: this.live.chatId, actualStartTime: '2026-12-31T00:00:00Z' } }] : [] });
     if (url.pathname === '/v3/liveChat/messages') {
       if (this.chatError) {

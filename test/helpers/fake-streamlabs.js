@@ -37,6 +37,13 @@ export class FakeStreamlabs {
     this.nodeMaps = { s1: { a: 'b' } };
     this.filters = new Map(); // ソースの id -> フィルター
     this.failOn = null; // この命令を断る 'method'
+    // 覚えている題名
+    this.platforms = { twitch: { enabled: true }, twitter: { enabled: true }, youtube: { enabled: false } };
+    this.titles = {
+      TwitchService: { isPrepopulated: true, settings: { tags: ['a'], title: '前の題名', game: '前のゲーム', gameName: '前のゲーム', gameId: '1' } },
+      TwitterPlatformService: { isPrepopulated: false, settings: { title: '', chatType: 1 } },
+      YoutubeService: { isPrepopulated: false, settings: { title: '前の題名' } },
+    };
     this.sockets = new Map(); // socket -> 受け取りたい知らせ
   }
 
@@ -200,6 +207,17 @@ export class FakeStreamlabs {
     if (made) return made;
     const stream = (names) => (names.includes(method) ? { stream: `${resource}.${method}` } : null);
     const unknown = { error: `METHOD_NOT_FOUND ${resource}.${method}` };
+    if (resource === 'StreamSettingsService' && method === 'state') return { value: { goLiveSettings: { platforms: this.platforms } } };
+    const saved = this.titles[resource];
+    if (saved && method === 'state') return { value: saved };
+    if (saved && method === 'prepopulateInfo') {
+      Object.assign(saved, { isPrepopulated: true, settings: { ...saved.settings, tags: ['a'] } });
+      return { value: null };
+    }
+    if (saved && method === 'UPDATE_STREAM_SETTINGS') {
+      if (!this.keepTitles) saved.settings = { ...saved.settings, ...args[0] };
+      return { value: null };
+    }
     if (resource === 'StreamingService') {
       if (method === 'getModel') return { value: { status: this.status } };
       if (method === 'toggleStreaming' || method === 'toggleRecording') {

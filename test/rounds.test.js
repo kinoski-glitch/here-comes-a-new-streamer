@@ -243,6 +243,7 @@ function liveTitle(color, back = [20, 20, 30], inside = inLine) {
 
 test('試合の種類の画面: 「MATCH」の色で見分ける。知らない色・ただの色・暗い画面にだまされない', () => {
   assert.deepEqual([RED, BLUE, GOLD].map((c) => readTitle(liveTitle(c))), ['ranked', 'battlehub', 'casual']);
+  assert.equal(readTitle(liveTitle([160, 101, 208])), 'room', '録画で測った、カスタムルームの色');
   assert.equal(readTitle(liveTitle(BLUE, [250, 235, 130])), 'battlehub', 'まねもんの黄色い背景');
   assert.equal(readTitle(liveTitle([80, 200, 90])), 'unknown', '知らない種類');
   assert.equal(readTitle(liveTitle(RED, [20, 20, 30], (x) => inLine(x) || x < 36)), 'ranked', '背景の炎が、字と同じ赤');
@@ -271,6 +272,7 @@ test('試合の種類の画面(「VS」タイプの乱入演出): 下の小さ�
   assert.equal(readTitle(smallTitle([231, 0, 1])), 'ranked');
   assert.equal(readTitle(smallTitle([230, 190, 40])), 'casual');
   assert.equal(readTitle(smallTitle([20, 90, 230], { shift: 70 })), 'battlehub', '左の単語が長いと、右へずれる');
+  assert.equal(readTitle(smallTitle([200, 31, 255], { shift: -32 })), 'room', '「ROOM」は短いので、左へずれる');
   assert.equal(readTitle(smallTitle([250, 250, 250])), 'unknown', '白く光った瞬間');
   assert.equal(readTitle(smallTitle([231, 0, 1], { back: [231, 0, 1] })), null, '一面が同じ色');
   assert.equal(readTitle(smallTitle([60, 0, 1])), null, '消えかけ');
@@ -322,6 +324,7 @@ test('配信の画面の勝敗: 最後に決着した種類と、すべての2�
   assert.deepEqual(rows({ casualWins: 7, casualLosses: 3, lastKind: 'casual' }), ['カジュアル 7-3']);
   const all = { wins: 3, losses: 2, casualWins: 7, casualLosses: 3, hubWins: 1, otherLosses: 1 };
   assert.deepEqual(rows({ ...all, lastKind: 'hub' }), ['バトルハブ 1-0', 'すべて 11-6']);
+  assert.deepEqual(rows({ wins: 3, roomWins: 2, roomLosses: 1, lastKind: 'room' }), ['ルーム 2-1', 'すべて 5-1'], '長い名前は、はみ出すので短く');
   assert.deepEqual(rows({ ...all, lastKind: 'ranked' }), ['ランクマ 3-2', 'すべて 11-6']);
   assert.deepEqual(rows({ wins: 3, casualLosses: 1, lastKind: 'hub' }), ['ランクマ 3-0', 'すべて 3-1'], '最後の種類を手で 0 に戻したとき');
   assert.deepEqual(scoreRows(all).map((r) => r.id), ['ranked', 'casual', 'hub', 'other'], 'パネルには全部出す');

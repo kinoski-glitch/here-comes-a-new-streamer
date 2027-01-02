@@ -13,12 +13,12 @@ const TIMING = {
   gameMs: 10000, // 動いているゲームを見る間
 };
 
-const FULL = { h: [0, 0, 1920, 1080], v: [0, 0, 1080, 1920] };
-const shared = (key) => LAYOUT.find((x) => x.have === key || x.name === key);
+export const FULL = { h: [0, 0, 1920, 1080], v: [0, 0, 1080, 1920] };
+export const shared = (key) => LAYOUT.find((x) => x.have === key || x.name === key);
 
 // 4:3 と 9:16 の枠は、16:9 の窓の両わき(黒い帯)を切って、枠いっぱいに出す
 const SIDE_CUT = [4 / 3, 9 / 16];
-const cutsSides = (box) => (box && SIDE_CUT.some((r) => Math.abs(box[2] / box[3] / r - 1) < 0.02) ? 'middle' : false);
+export const cutsSides = (box) => (box && SIDE_CUT.some((r) => Math.abs(box[2] / box[3] / r - 1) < 0.02) ? 'middle' : false);
 
 // 窓は、実行ファイルの名前だけで合わせる(題名と種類は、ゲームの更新で変わるため)
 export function gameCapture(exe) {

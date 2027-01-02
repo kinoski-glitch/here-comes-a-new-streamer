@@ -309,6 +309,63 @@ function pickBox(kind, id, label, off) {
 
 const fact = (kind, word) => el('li', { class: `state-text ${kind}`, text: word });
 
+// ---- 中身を見る ----
+let watched = null; // いま見ているもの { kind, id, index, count }
+
+const watchButton = (kind, id, name, off) => {
+  const b = el('button', { type: 'button', class: 'small', 'aria-label': `${name} の中身を見る`, text: '▶ 中身を見る', disabled: Boolean(off) });
+  b.addEventListener('click', () => act(b, () => watch(kind, id, name)));
+  return b;
+};
+
+// 見ていたファイルを放す(つかんだままだと、ごみ箱に入れられないことがある)
+function letGo() {
+  const v = $('#watchVideo');
+  v.pause();
+  v.removeAttribute('src');
+  v.load();
+}
+
+async function watch(kind, id, name, index = 0) {
+  const r = await api('/api/videos/watch', { kind, id, index });
+  watched = { kind, id, name, index, count: r.count || 1 };
+  const many = kind === 'scenes';
+  $('#watchTitle').textContent = name;
+  $('#watchPart').hidden = !many;
+  $('#watchPart').textContent = many ? `${index + 1} / ${r.count} 本目　${r.label}` : '';
+  for (const b of ['#btnWatchPrev', '#btnWatchNext']) $(b).hidden = !many;
+  $('#btnWatchPrev').disabled = index === 0;
+  $('#btnWatchNext').disabled = index + 1 >= watched.count;
+  $('#watchError').hidden = true;
+  const v = $('#watchVideo');
+  const dlg = $('#watchDialog');
+  if (!dlg.open) {
+    const live = Boolean(store.state?.streaming || store.state?.recording);
+    v.muted = live;
+    $('#watchMuted').hidden = !live;
+    dlg.showModal();
+  }
+  v.src = `/api/videos/play?t=${encodeURIComponent(r.ticket)}`;
+  v.play().catch(() => {}); // 自動で始められないときは、再生ボタンを押してもらう
+}
+
+function initWatch() {
+  const step = (button, by) => act(button, () => watch(watched.kind, watched.id, watched.name, watched.index + by)).then(() => {
+    // act はボタンを押せる形に戻すので、端ではもう一度止める
+    $('#btnWatchPrev').disabled = watched.index === 0;
+    $('#btnWatchNext').disabled = watched.index + 1 >= watched.count;
+  });
+  $('#btnWatchPrev').addEventListener('click', (e) => step(e.currentTarget, -1));
+  $('#btnWatchNext').addEventListener('click', (e) => step(e.currentTarget, 1));
+  $('#watchDialog').addEventListener('close', letGo);
+  $('#watchVideo').addEventListener('error', () => {
+    const p = $('#watchError');
+    if (!$('#watchVideo').hasAttribute('src')) return;
+    p.textContent = watched.kind === 'recording' ? 'このブラウザでは再生できませんでした。「フォルダで見る」から、ほかのアプリで開いてください' : 'この動画は再生できませんでした';
+    p.hidden = false;
+  });
+}
+
 // 「残す」の印。付いているあいだは、片づけで選べない
 function keepRow(r) {
   const button = el('button', { type: 'button', class: 'small', 'aria-label': `${r.name} ${r.keep ? 'の「残す」の印を外す' : 'に「残す」の印を付ける'}`, text: r.keep ? '印を外す' : '「残す」の印を付ける' });
@@ -316,7 +373,7 @@ function keepRow(r) {
     const ok = await act(button, () => api('/api/videos/keep', { file: r.file, on: !r.keep }), { ok: r.keep ? '印を外しました。片づけで選べます' : '「残す」の印を付けました' });
     if (ok) load();
   });
-  return el('div', { class: 'shelf-keep' }, r.keep ? el('strong', { class: 'keep-tag', text: '■ 残す' }) : null, button, folderButton(r));
+  return el('div', { class: 'shelf-keep' }, r.keep ? el('strong', { class: 'keep-tag', text: '■ 残す' }) : null, watchButton('recording', r.file, r.name), button, folderButton(r));
 }
 
 function drawShelf() {
@@ -345,13 +402,15 @@ function drawShelf() {
       pickBox('edit', e.file, e.name, e.using),
       el('span', { class: 'shelf-name' }, el('strong', { text: formatDateTime(e.startedAt) }), ` ${e.name}`),
       el('span', { class: 'shelf-size mono', text: formatBytes(e.size) })),
-    el('ul', { class: 'shelf-facts' }, e.using ? fact('waiting', e.using) : null, fact(kind, `YouTube: ${word}`)));
+    el('ul', { class: 'shelf-facts' }, e.using ? fact('waiting', e.using) : null, fact(kind, `YouTube: ${word}`)),
+    el('div', { class: 'shelf-keep' }, watchButton('edit', e.file, e.name)));
   }));
   if (!view.edits.length) $('#shelfEdits').append(el('li', { class: 'muted', text: '作った動画はありません' }));
   $('#shelfScenes').replaceChildren(...view.scenes.map((s) => el('li', { class: 'shelf-item' }, el('label', {},
     pickBox('scenes', s.id, `${s.name} の場面の動画`),
     el('span', { class: 'shelf-name' }, el('strong', { text: formatDateTime(s.startedAt) }), ` ${s.count}場面(動画 ${s.videos}本)`),
-    el('span', { class: 'shelf-size mono', text: formatBytes(s.size) })))));
+    el('span', { class: 'shelf-size mono', text: formatBytes(s.size) })),
+  el('div', { class: 'shelf-keep' }, watchButton('scenes', s.id, `${s.name} の場面の動画`)))));
   if (!view.scenes.length) $('#shelfScenes').append(el('li', { class: 'muted', text: '場面の動画はありません' }));
   drawPicked();
 }
@@ -474,4 +533,5 @@ export function initVideos() {
     if (await confirmBox('この動画を作るのをやめます。途中まで作ったものは消えます。元の録画は変わりません。', '作るのをやめる', '作り続ける')) act(button, () => api('/api/videos/edit/cancel', {}));
   });
   $('#btnShelfRemove').addEventListener('click', (e) => remove(e.currentTarget));
+  initWatch();
 }

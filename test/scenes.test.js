@@ -11,7 +11,7 @@ import { MatchLog } from '../src/game/matches.js';
 import { smoothHealth, findRounds, findMatches, pickScenes, pickRounds } from '../src/game/scenes/find.js';
 import { findTitles } from '../src/game/mr/title.js';
 import { PLACES, colorOf, probeVideo, findPlace, readHealth, readPart } from '../src/game/scenes/health.js';
-import { clipFilter, makeClip } from '../src/game/scenes/clip.js';
+import { clipFilter, makeClip, silentVideo } from '../src/game/scenes/clip.js';
 import { estimateYen, buildQuestion, readAnswer } from '../src/game/scenes/ask.js';
 import { SceneBook } from '../src/game/scenes/book.js';
 import { Timelines, buildMatches, slim } from '../src/game/scenes/timeline.js';
@@ -199,6 +199,27 @@ test('場面の動画: 名前は黒くぬり、右のチャットは入れない
   assert.equal(clipFilter({ id: 'hub', x: 24 / 1920, y: 24 / 1080, w: 0.75, h: 0.75 }, { width: 1920, height: 1080 }).match(/drawbox/g).length, 4);
 });
 
+test('場面の動画: 録画の音が入り、AI に送る分だけ音を外す', needFfmpeg, async () => {
+  const kinds = (file) => execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim().split(/\s+/);
+  const loud = path.join(tmp, 'loud.mp4');
+  // 3秒目からだけ鳴る音をつける。切り出したあとの音の始まりで、映像とずれていないかを見る
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', hubVideo, '-f', 'lavfi', '-i', "aevalsrc='0.5*sin(2*PI*440*t)*gte(t,3)':s=48000:d=8", '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-t', '8', loud]);
+  const info = await probeVideo('ffprobe', loud);
+  for (const scene of [{ from: 1, to: 5, hitAt: 1 }, { from: 1, to: 5 }]) {
+    const video = path.join(tmp, 'sound.mp4');
+    await makeClip('ffmpeg', { file: loud, place: PLACES[0], info, scene, video, image: path.join(tmp, 'sound.jpg') });
+    assert.deepEqual(kinds(video).sort(), ['audio', 'video']);
+    const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', video, '-ac', '1', '-ar', '8000', '-f', 's16le', '-'], { maxBuffer: 1e8 });
+    let first = 0;
+    while (first < pcm.length / 2 && Math.abs(pcm.readInt16LE(first * 2)) < 3000) first++;
+    assert.ok(Math.abs(first / 8000 - 2) < 0.06, `音の始まり ${first / 8000}秒`);
+    const silent = path.join(tmp, 'check.mp4');
+    fs.writeFileSync(silent, await silentVideo('ffmpeg', video));
+    assert.deepEqual(kinds(silent), ['video']);
+    assert.equal(fs.existsSync(path.join(tmp, 'sound-silent.mp4')), false, '写しは残さない');
+  }
+});
+
 // ---- AI に聞く ----
 test('料金のめやすと、質問の決まり', () => {
   const e = estimateYen(10);
@@ -246,6 +267,7 @@ function makeBook(name, { game = null, tools = {}, http = fakeFetch(), auto = tr
         fs.writeFileSync(video, 'video');
         fs.writeFileSync(image, 'image');
       },
+      silentVideo: async (_, video) => Buffer.from(`${fs.readFileSync(video, 'utf8')}(音なし)`),
       makeSceneSheets: async () => [{ label: '1枚目', jpeg: Buffer.from('sheet') }],
       ...tools,
     },
@@ -293,7 +315,7 @@ test('探す → 残す → 1場面だけ聞く → 二重には送らない →
   const [call] = t.http.calls;
   assert.equal(call.headers['x-goog-api-key'], 'secret-key');
   assert.ok(!call.url.href.includes('secret-key') && !call.text.includes('secret-key'));
-  assert.deepEqual([call.json.model, call.json.store, call.json.input[0].type, call.json.input[0].data], ['gemini-4-neon', false, 'video', Buffer.from('video').toString('base64')]);
+  assert.deepEqual([call.json.model, call.json.store, call.json.input[0].type, call.json.input[0].data], ['gemini-4-neon', false, 'video', Buffer.from('video(音なし)').toString('base64')]);
   assert.ok(!call.text.includes('2026-01-02'), '録画の名前は送らない');
   v = t.book.view('2026-01-02');
   assert.equal(v.runs[0].scenes[0].ask.text, '<b>投げられた</b>');

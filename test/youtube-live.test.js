@@ -14,7 +14,7 @@ import { TtsReader } from '../src/tts/reader.js';
 import { FakeYouTube } from './helpers/fake-youtube.js';
 import { waitFor } from './helpers/wait.js';
 
-const FAST = { find: 10, findSlow: 10, viewers: 15, chatMin: 5, chatMax: 5, retry: 10, retryMax: 20, off: 10 };
+const FAST = { find: 10, findSlow: 10, viewers: 15, chatMin: 5, chatMax: 5, retry: 10, retryMax: 20, off: 10, hidden: 30 };
 let n = 0;
 const said = (text, { at = Date.now(), type = 'textMessageEvent', name = '@ken', ...more } = {}) => ({
   id: `m${++n}`,
@@ -22,7 +22,7 @@ const said = (text, { at = Date.now(), type = 'textMessageEvent', name = '@ken',
   authorDetails: { displayName: name, channelId: `UC${name}`, isChatModerator: name === '@mod' },
 });
 
-async function setup(t, { settings = {}, timing = {} } = {}) {
+async function setup(t, { settings = {}, timing = {}, ...more } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yt-live-'));
   const config = new Config(dir);
   const bus = new Bus();
@@ -33,7 +33,7 @@ async function setup(t, { settings = {}, timing = {} } = {}) {
   const spoken = [];
   const alerts = new Alerts({ config, bus, tts: { onAlert: (x) => spoken.push(x) } });
   const file = path.join(dir, 'youtube-use.json');
-  const make = () => new YouTubeLive({ config, bus, youtube, file, onAlert: (a) => alerts.handle(a), timing: { ...FAST, ...timing } });
+  const make = () => new YouTubeLive({ config, bus, youtube, file, onAlert: (a) => alerts.handle(a), timing: { ...FAST, ...timing }, ...more });
   const live = make();
   const chats = [];
   const shown = [];
@@ -45,7 +45,7 @@ async function setup(t, { settings = {}, timing = {} } = {}) {
     await server.stop();
     fs.rmSync(dir, { recursive: true, force: true });
   });
-  const asked = (p) => server.log.filter((x) => x.path === `/v3/${p}`).length;
+  const asked = (p) => server.log.filter((x) => x.path === `/v3/${p}` && x.query.broadcastStatus !== 'upcoming').length;
   return { config, bus, server, live, chats, shown, spoken, asked, file, make };
 }
 const texts = (list) => list.map((m) => m.text);
@@ -58,12 +58,13 @@ test('配信中だけ聞き、見つかったらチャットと視聴者数を�
   bus.setState({ streaming: true });
   await waitFor(() => asked('liveBroadcasts') >= 2);
   assert.match(bus.state.youtubeLive.note, /ライブ配信を開始/);
+  await waitFor(() => bus.state.youtubeLive.hidden); // まだ公開されていないことを、目立つ所に出す
   assert.equal(live.links().chat, 'https://www.youtube.com/livestreaming');
 
   server.chat = [said('前からあった', { at: Date.now() - 10 * 60000 }), said('こんにちは', { name: '@mod' })];
   server.live = { id: 'vid-1', chatId: 'chat-1', viewers: 7 };
   await waitFor(() => bus.state.viewers.youtube === 7 && chats.length === 2);
-  assert.deepEqual(bus.state.youtubeLive, { on: true, note: '' });
+  assert.deepEqual(bus.state.youtubeLive, { on: true, note: '', hidden: false });
   assert.deepEqual(chats.map((m) => [m.platform, m.text, Boolean(m.past), m.user.isMod]), [['youtube', '前からあった', true, false], ['youtube', 'こんにちは', false, true]]);
   assert.equal(live.links().chat, 'https://www.youtube.com/live_chat?is_popout=1&v=vid-1');
   assert.ok(!JSON.stringify(bus.state).includes('vid-1'), '限定公開かもしれない番号は、だれでも読める状態に入れない');
@@ -73,7 +74,7 @@ test('配信中だけ聞き、見つかったらチャットと視聴者数を�
   delete server.live.viewers;
   await waitFor(() => bus.state.viewers.youtube === 0); // だれも見ていないと、YouTube は数を返さない
   bus.setState({ streaming: false });
-  assert.deepEqual(bus.state.youtubeLive, { on: false, note: '' });
+  assert.deepEqual(bus.state.youtubeLive, { on: false, note: '', hidden: false });
   await rest(30);
   const count = server.log.length;
   await rest();
@@ -228,4 +229,36 @@ test('YouTube のログアウト: PC の中の鍵を消して、Google に許可
   server.revoked = null;
   assert.deepEqual(await live.youtube.logout(), { revoked: true });
   assert.equal(server.revoked, null, 'ログインしていないときは、何も送らない');
+});
+
+test('枠があるのに始まらないときは、枠ごとに1回だけ YouTube をつなぎ直す', async (t) => {
+  let renewed = 0;
+  const { bus, server, live } = await setup(t, { renew: () => (renewed += 1) });
+  const slot = (id, { auto = true, at, state = 'ready' } = {}) => ({ id, snippet: { scheduledStartTime: at }, status: { lifeCycleStatus: state }, contentDetails: { enableAutoStart: auto } });
+  const looked = () => server.log.filter((x) => x.query.broadcastStatus === 'upcoming').length;
+  const more = async (k = 4) => { const n = looked(); await waitFor(() => looked() >= n + k); };
+
+  assert.equal(await live.ready(), false);
+  server.slots = [slot('later', { at: new Date(Date.now() + 86400000).toISOString() }), slot('made', { state: 'created' })];
+  assert.equal(await live.ready(), false, '先の予定と、まだ用意ができていない枠は数えない');
+  bus.setState({ streaming: true });
+  await more();
+  assert.equal(renewed, 0);
+
+  server.slots = [slot('hand', { auto: false })];
+  assert.equal(await live.ready(), true);
+  await more();
+  assert.equal(renewed, 0, '自分で始める枠は、つなぎ直しても始まらない');
+
+  server.slots = [slot('now')];
+  await waitFor(() => renewed === 1);
+  await more();
+  assert.equal(renewed, 1, '同じ枠では、くり返さない');
+});
+
+test('YouTube の枠: ログインしていなければ、わからない', async (t) => {
+  const { config, live, server } = await setup(t);
+  config.setSecret('youtubeRefreshToken', '');
+  assert.equal(await live.ready(), null);
+  assert.equal(server.log.length, 0);
 });

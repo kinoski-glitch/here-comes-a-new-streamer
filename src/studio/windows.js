@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const AUDIO = fileURLToPath(new URL('./app-audio.ps1', import.meta.url));
 const ASK = fileURLToPath(new URL('./ask.ps1', import.meta.url));
+const PAGE = fileURLToPath(new URL('./open-page.ps1', import.meta.url));
 const PAD = fileURLToPath(new URL('./pad.ps1', import.meta.url));
 
 export function browserPaths(env = process.env) {
@@ -15,8 +16,8 @@ export function browserPaths(env = process.env) {
 
 export const findBrowser = (env = process.env, exists = fs.existsSync) => browserPaths(env).find((p) => exists(p)) || null;
 
-// title: 選んでおくゲームの窓の題名(ふくんでいれば合う)
-export function browserArgs({ url, profile, title }) {
+// title: 選んでおくゲームの窓の題名(ふくんでいれば合う)/ screen: 選んでおく画面の番号(Edge の一覧の「画面 1」など。英数字しか通らない)
+export function browserArgs({ url, profile, title, screen }) {
   return [
     `--app=${url}`,
     `--user-data-dir=${profile}`,
@@ -31,12 +32,13 @@ export function browserArgs({ url, profile, title }) {
     '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows',
     ...(title ? [`--auto-select-window-capture-source-by-title=${title}`] : []),
+    ...(screen ? [`--auto-select-desktop-capture-source=${Number(screen)}`] : []),
   ];
 }
 
-export function openBrowser({ url, profile, title, browser = findBrowser(), run = spawn }) {
+export function openBrowser({ url, profile, title, screen, browser = findBrowser(), run = spawn }) {
   if (!browser) throw new Error('Edge も Chrome も見つかりません。どちらかを入れてください');
-  return run(browser, browserArgs({ url, profile, title }), { stdio: 'ignore', windowsHide: false });
+  return run(browser, browserArgs({ url, profile, title, screen }), { stdio: 'ignore', windowsHide: false });
 }
 
 const LIST = '[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { [pscustomobject]@{ pid=$_.Id; exe="$($_.ProcessName).exe"; title=$_.MainWindowTitle } } | ConvertTo-Json -Compress';
@@ -55,11 +57,42 @@ export function listWindows({ run = execFile } = {}) {
   });
 }
 
+const SCREENS = `Add-Type -Namespace W -Name D -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'; [void][W.D]::SetProcessDPIAware(); Add-Type -AssemblyName System.Windows.Forms; [Windows.Forms.Screen]::AllScreens | ForEach-Object { [pscustomobject]@{ name=$_.DeviceName; main=$_.Primary; x=$_.Bounds.X; y=$_.Bounds.Y; width=$_.Bounds.Width; height=$_.Bounds.Height } } | ConvertTo-Json -Compress`;
+// つないでいる画面(モニター)の一覧。id: ブラウザが画面につける番号 / no: 選ぶ一覧での番号(メインが 1)
+export function parseScreens(out) {
+  const v = JSON.parse(out || '[]');
+  const list = (Array.isArray(v) ? v : [v]).map((s) => ({ ...s, id: Number(/DISPLAY(\d+)$/.exec(s?.name)?.[1]) - 1 })).filter((s) => s.id >= 0);
+  list.sort((a, b) => b.main - a.main || a.id - b.id);
+  const [m] = list;
+  const side = (s) => (s.x >= m.x + m.width ? '右' : s.x + s.width <= m.x ? '左' : s.y < m.y ? '上' : '下');
+  return list.map((s, i) => ({ id: s.id, no: list.length > 1 ? i + 1 : null, title: `${list.length === 1 ? '画面全体' : i ? `${side(s)}の画面` : 'メインの画面'}(${s.width}×${s.height})` }));
+}
+
+export function listScreens({ run = execFile } = {}) {
+  return new Promise((resolve) => {
+    run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SCREENS], { windowsHide: true, timeout: 15000, encoding: 'utf8' }, (err, out) => {
+      try {
+        resolve(err ? [] : parseScreens(out));
+      } catch {
+        resolve([]);
+      }
+    });
+  });
+}
+
 // 窓を最小化する。前にあった窓(ゲーム)に戻る
 export function minimize(pid, { run = execFile } = {}) {
   const script = `Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n);'; [void][W.U]::ShowWindowAsync((Get-Process -Id ${Number(pid)}).MainWindowHandle, 6)`;
   return new Promise((resolve) => {
     run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 15000 }, () => resolve());
+  });
+}
+
+// いつものブラウザでページを開く。gamePid の窓が前にあったら、開いたあとそれを前に戻す
+export function openPage(url, gamePid, { run = execFile } = {}) {
+  return new Promise((resolve, reject) => {
+    const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', PAGE, '-Url', url, '-GamePid', String(Number(gamePid) || 0)];
+    run('powershell.exe', args, { windowsHide: true, timeout: 30000 }, (err) => (err ? reject(new Error('ブラウザを開けませんでした')) : resolve()));
   });
 }
 

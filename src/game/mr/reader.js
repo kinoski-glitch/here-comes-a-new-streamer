@@ -18,8 +18,8 @@ const log = createLogger('MR');
 const EXE = 'StreetFighter6.exe';
 
 // 種類ごとの勝敗を入れる、設定の名前の頭。ほかはぜんぶ other
-const PLACE = { casual: 'casual', battlehub: 'hub' };
-const WORD = { casual: 'カジュアルマッチ', battlehub: 'バトルハブ' };
+const PLACE = { casual: 'casual', battlehub: 'hub', room: 'room' };
+const WORD = { casual: 'カジュアルマッチ', battlehub: 'バトルハブ', room: 'カスタムルーム' };
 
 const TIMING = {
   checkMs: 10000, // SF6 が動いているかを調べる間隔
@@ -38,6 +38,7 @@ export class MrReader {
     this.job = null; // 撮っているあいだの { capture, ocr, mode }
     this.tickRunning = false;
     this.retryAt = 0;
+    this.misses = 0; // 続けて、SF6 が見つからなかった回数
     this.lastHud = 0;
     this.lastFight = -Infinity;
     this.lastFrame = 0;
@@ -81,14 +82,23 @@ export class MrReader {
     this.tickRunning = true;
     try {
       if (!this.config.settings.mr.auto) return this.end('off', '自動の読み取りは切ってあります');
-      const game = await this.findGame().catch(() => null);
+      const game = await this.findGame().catch(() => undefined); // undefined: 一覧が読めなかった
       if (!this.timer) return;
-      if (game?.exe !== EXE) return this.end('wait', 'SF6 が動くと始まります');
+      if (game?.exe !== EXE) return this.missed(game === undefined);
+      this.misses = 0;
       if (!this.job && this.now() >= this.retryAt) await this.begin();
       else if (this.job && this.now() - this.lastFrame > this.timing.noFrameMs) this.show('error', '画面が届きません。SF6 を最小化していないか確かめてください');
     } finally {
       this.tickRunning = false;
     }
+  }
+
+  // SF6 が見つからない。読みこみの重いときは一覧が読めないことがあるので、撮れているあいだは、やめない
+  missed(unknown) {
+    if (!unknown) this.misses += 1;
+    const seen = this.job?.capture && this.job.mode !== 'screen' && this.now() - this.lastFrame <= this.timing.noFrameMs; // SF6 の窓だけを撮っていて、絵が届いている
+    if (this.job && (unknown || seen || this.misses < 2)) return;
+    this.end('wait', 'SF6 が動くと始まります');
   }
 
   async begin() {

@@ -1,6 +1,6 @@
 {
   "name": "here-comes-a-new-streamer",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "配信者現る！ — ゲーム配信をすぐ始められる操作パネル。かんたん配信・OBS・Streamlabs に対応",
   "type": "module",

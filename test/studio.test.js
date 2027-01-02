@@ -2,17 +2,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findBack } from '../public/studio/face.js';
-import { learnBase, Ways } from '../public/studio/encoder.js';
+import { learnBase, SoundPace, Ways } from '../public/studio/encoder.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { FakeRtmp } from './helpers/fake-rtmp.js';
 import { waitFor } from './helpers/wait.js';
-import { amf, parseRtmp, readAmf } from '../src/studio/rtmp.js';
+import { amf, parseRtmp, readAmf, RtmpConnection } from '../src/studio/rtmp.js';
 import { Publisher } from '../src/studio/publisher.js';
 import { box, isOwnRecording, Mp4Writer } from '../src/studio/mp4.js';
-import { browserArgs, findBrowser } from '../src/studio/windows.js';
+import { browserArgs, findBrowser, parseScreens } from '../src/studio/windows.js';
 import { defaultRecordDir, readPackets, StudioSoftware, recordName, studioScene, TWITCH_URL, YOUTUBE_URL } from '../src/studio/studio.js';
 import { setBase } from '../src/names.js';
 import { layoutWant } from '../src/layouts/layouts.js';
@@ -83,6 +83,40 @@ test('送り先: キーフレームから 0 秒で始め、切れたらつなぎ
   assert.equal(site.last.media.at(-1).ts, 140);
   p.stop();
   await waitFor(() => site.last.ended);
+});
+
+test('送り先: つないでも、すぐ切られるのが続いたら知らせ、続きすぎたらやめる。落ち着いたら元に戻す', async (t) => {
+  const site = await new FakeRtmp().start();
+  t.after(() => site.stop());
+  const make = (timing) => {
+    const p = new Publisher({ target: { id: 'x', name: '見本', url: site.url }, getKey: async () => 'good-key', timing: { retryMs: [5], ...timing } });
+    t.after(() => p.stop());
+    p.start(HEAD);
+    return p;
+  };
+  const cut = async (p) => {
+    const n = site.sessions.length;
+    site.cut();
+    await waitFor(() => p.state === 'failed' || (site.sessions.length > n && p.state === 'live'));
+  };
+  const p = make({ giveUp: 5 });
+  await waitFor(() => p.state === 'live');
+  await cut(p);
+  await cut(p);
+  assert.deepEqual([p.view().shaky, p.view().error], [false, null]);
+  await cut(p);
+  assert.equal(p.state, 'live');
+  assert.equal(p.view().shaky, true);
+  assert.match(p.view().error, /すぐ切られています/);
+  for (let i = 0; i < 3; i++) await cut(p);
+  assert.equal(p.state, 'failed');
+
+  const q = make({ steadyMs: 150 });
+  await waitFor(() => q.state === 'live');
+  for (let i = 0; i < 3; i++) await cut(q);
+  assert.equal(q.view().shaky, true);
+  await waitFor(() => !q.view().shaky);
+  assert.deepEqual([q.state, q.tries, q.error], ['live', 0, null]);
 });
 
 test('送り先: 鍵がちがうときはくり返さず、鍵を文に出さない。詰まったら次のキーフレームまで捨てる', async (t) => {
@@ -190,6 +224,7 @@ test('ブラウザ: Edge を先に探し、専用のプロフィールで開く'
 
 const SF6 = { pid: 10, exe: 'StreetFighter6.exe', title: 'Street Fighter 6' };
 const WINDOWS = [SF6, { pid: 20, exe: 'Other.exe', title: 'ほか' }];
+const SCREENS = [{ id: 1, no: 1, title: 'メインの画面(2560×1440)' }, { id: 0, no: 2, title: '右の画面(2560×1440)' }];
 async function setup(t, { studio = {}, secrets = {}, twitchKey = async () => 'good-key', twitchTitle, timing = {}, freeBytes = async () => 1e12 } = {}) {
   const site = await new FakeRtmp().start();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-studio-'));
@@ -199,13 +234,14 @@ async function setup(t, { studio = {}, secrets = {}, twitchKey = async () => 'go
   const opened = [];
   const clock = { now: 1e12 };
   const pads = [];
+  const pages = []; // いつものブラウザで開いたページ
   const windows = []; // 開いたブラウザ
   const asks = []; // 出した小さな窓
   const kid = () => Object.assign(new EventEmitter(), { stdout: new EventEmitter(), killed: false, kill() { this.killed = true; } });
   const s = new StudioSoftware({
     config: { settings, getSecret: (k) => ({ secondStreamKey: 'good-key', ...secrets })[k] || '' }, bus, port: 8910, dataDir: dir, twitchKey, twitchTitle,
     layout: () => ({ game: [0, 0, 1920, 1080], avatar: null, cut: false }),
-    tools: { freeBytes, listWindows: async () => WINDOWS, openBrowser: (o) => (opened.push(o), windows.push(kid()), windows.at(-1)), appAudio: (pid) => Object.assign(kid(), { pid }), minimize: async () => {}, ask: (o) => (asks.push(Object.assign(kid(), o)), asks.at(-1)), padInput: () => (pads.push(kid()), pads.at(-1)), now: () => clock.now },
+    tools: { openPage: async (...a) => void pages.push(a), freeBytes, listWindows: async () => WINDOWS, listScreens: async () => SCREENS, openBrowser: (o) => (opened.push(o), windows.push(kid()), windows.at(-1)), appAudio: (pid) => Object.assign(kid(), { pid }), minimize: async () => {}, ask: (o) => (asks.push(Object.assign(kid(), o)), asks.at(-1)), padInput: () => (pads.push(kid()), pads.at(-1)), now: () => clock.now },
     timing: { checkMs: 1e6, configMs: 200, blurMs: 200, shotMs: 50, ...timing },
   });
   const seen = { status: 0, recorded: [], events: [] };
@@ -218,7 +254,7 @@ async function setup(t, { studio = {}, secrets = {}, twitchKey = async () => 'go
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const head = (session = 'one') => s.setHead({ avcC: avcC.toString('base64'), asc: asc.toString('base64'), session });
-  return { s, site, dir, windows, asks, pads, bus, settings, opened, clock, seen, head };
+  return { s, site, dir, windows, asks, pads, pages, bus, settings, opened, clock, seen, head };
 }
 
 test('ゲームの窓を選んで開き、準備ができたら配信と録画をする', async (t) => {
@@ -389,6 +425,34 @@ test('配信中に画面が閉じたら開き直して続け、配信してい�
   s.hello({ ready: true });
   assert.equal(s.hello({ ready: false }).scene, 'main');
   assert.equal(s.state().open, true);
+});
+
+test('開き直すあいだに、前の画面から返事が届いても、配信を止めない', async (t) => {
+  const { s, site, opened, head } = await setup(t);
+  await s.open();
+  s.hello({ ready: false });
+  s.hello({ ready: true });
+  head();
+  await s.startStream();
+  await waitFor(() => s.outs[0].state === 'live');
+  const list = s.tools.listWindows;
+  s.tools.listWindows = async () => {
+    s.hello({ ready: true }); // 窓の一覧を待つあいだ、前の画面はまだ動いている
+    return list();
+  };
+  await s.reopen();
+  s.hello({ ready: true }); // 閉じる直前に送った返事が、あとから届く
+  assert.equal(opened.length, 2);
+  s.hello({ ready: false });
+  assert.ok(s.liveSince, '配信は続いている');
+  s.hello({ ready: true });
+  assert.equal(s.again, null);
+  head('two');
+  assert.equal(site.sessions.length, 1);
+  await assert.rejects(s.reopen({ pid: 999 }), /もうありません/);
+  assert.equal(s.again, null, '開き直せなければ、前の画面のまま続ける');
+  s.hello({ ready: true });
+  assert.ok(s.liveSince);
 });
 
 test('窓を × で閉じたら: 録画だけなら止めて保存する。落ちたときは、開き直して続ける', async (t) => {
@@ -671,6 +735,8 @@ test('手で選んだ並びは、そのゲームのあいだだけ使う', () =>
   assert.deepEqual(layoutWant({ layoutPick, game: game() }), { title: 'street-fighter-6', category: undefined });
   assert.deepEqual(layoutWant({ layoutPick, game: game('Minecraft') }), { category: 'Minecraft' });
   assert.deepEqual(layoutWant({ layoutPick: null, game: game('Minecraft') }), { category: 'Minecraft' });
+  assert.deepEqual(layoutWant({ layoutPick: null, screenShare: true, game: game('Minecraft') }), { genre: 'screen', category: 'Minecraft' });
+  assert.equal(layoutWant({ layoutPick, screenShare: true, game: game() }).title, 'street-fighter-6', '手で選んだ並びのほうを使う');
 });
 
 test('背景を消す「自動」: ふちからつながった1色と、囲まれた同じ色だけ。アバターの中の似た色は残す', () => {
@@ -784,4 +850,173 @@ test('録画を書けなくなったら、そこまでで止めて、わけを�
   assert.equal(s.state().record, false);
   assert.match(s.state().recordNote, /空きを確かめて/);
   assert.equal(seen.recorded.length, 1);
+});
+
+test('RTMP: 返事が来ないとき、どこで止まったかを伝える(鍵は出さない)', async (t) => {
+  for (const [mute, want] of [['hello', /つながりましたが、返事がありません/], ['key', /鍵.*を渡しましたが、返事がありません/]]) {
+    const site = await new FakeRtmp({ mute }).start();
+    t.after(() => site.stop());
+    const c = new RtmpConnection({ url: site.url, key: 'good-key', waitMs: 300 });
+    c.on('closed', () => {});
+    await assert.rejects(c.open(), (e) => want.test(e.message) && !e.message.includes('good-key'));
+  }
+});
+
+test('配信を始めるときに、YouTube と X の画面を開く。YouTube へは、枠ができてから送る', async (t) => {
+  const YT = 'https://www.youtube.com/livestreaming';
+  const X = 'https://x.com/i/live-studio';
+  const begin = async (studio, { ready = async () => true } = {}) => {
+    const x = await setup(t, { studio: { toYoutube: true, openYoutube: true, openX: true, secondUrl: 'rtmps://b.live.x.com/x', record: false, ...studio }, secrets: { youtubeStreamKey: 'yt-key' }, timing: { slotMs: 400, slotBlindMs: 60, slotStepMs: 20, renewMs: 50 } });
+    const targets = x.s.targets.bind(x.s);
+    x.s.targets = () => targets().map((y) => ({ target: { ...y.target, url: x.site.url }, getKey: async () => 'good-key' })); // 本物の YouTube と X につながない
+    x.s.youtubeReady = ready;
+    await x.s.open();
+    x.s.hello({ ready: true, video: true });
+    x.head();
+    x.out = (id) => x.s.outs.find((o) => o.target.id === id);
+    x.urls = () => x.pages.map((p) => p[0]);
+    return x;
+  };
+  let made = false;
+  const a = await begin({}, { ready: async () => made });
+  await a.s.startRecord();
+  assert.deepEqual(a.pages, [], '録画だけでは開かない');
+  await a.s.startStream();
+  await waitFor(() => a.out('second').state === 'live');
+  assert.deepEqual(a.pages, [[YT, 10]]);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(a.out('youtube').state, 'connecting', '枠ができるまで、YouTube にだけ送らない');
+  made = true;
+  await waitFor(() => a.out('youtube').state === 'live');
+  assert.deepEqual(a.urls(), [YT, X], 'X の画面は、あとから前に出す');
+  await a.s.reopen();
+  assert.equal(a.pages.length, 2, '配信の画面を開き直しても、もう開かない');
+
+  const before = a.out('youtube');
+  const sessions = a.site.sessions.length;
+  a.s.renewYoutube();
+  assert.equal(before.state, 'stopped');
+  await waitFor(() => a.out('youtube') !== before && a.out('youtube').state === 'live');
+  assert.equal(a.site.sessions.length, sessions + 1, 'つなぎ直すのは YouTube だけ');
+
+  for (const [studio, want] of [[{ openYoutube: false }, [X]], [{ toYoutube: false }, [X]], [{ toYoutube: false, openX: false }, []], [{ toYoutube: false, secondUrl: 'rtmp://live.example.com/x.com' }, []], [{ toYoutube: false, toTwitch: true, toSecond: false }, []]]) {
+    const b = await begin(studio);
+    await b.s.startStream();
+    await waitFor(() => b.s.outs.every((o) => o.state === 'live'));
+    assert.deepEqual(b.urls(), want);
+  }
+
+  for (const ready of [async () => null, async () => false, async () => { throw new Error('だめ'); }]) {
+    const c = await begin({ openX: false }, { ready });
+    await c.s.startStream();
+    await waitFor(() => c.out('youtube').state === 'live', { timeoutMs: 3000 }); // 枠が見えなくても、待ちすぎずに送る
+  }
+
+  const d = await begin({}, { ready: async () => false });
+  d.s.tools.openPage = async () => { throw new Error('だめ'); };
+  await d.s.startStream();
+  await waitFor(() => d.out('youtube').state === 'live', { timeoutMs: 300 }); // 開けなければ、待たない
+
+  const e = await begin({}, { ready: async () => false });
+  await e.s.startStream();
+  e.s.stopStream();
+  await new Promise((r) => setTimeout(r, 80));
+  assert.deepEqual(e.urls(), [YT], '待っているあいだに止めたら、X は開かない');
+  assert.equal(e.s.outs.length, 0);
+});
+
+test('画面の共有: 選んだモニターを映し、並びを変え、開き直しても続ける。やめたら元に戻る', async (t) => {
+  const { s, bus, opened, windows, head } = await setup(t);
+  const small = [];
+  s.tools.minimize = async (pid) => void small.push(pid);
+  bus.setState({ layoutPick: { kind: 'genre', id: 'fps', category: 'Street Fighter 6' } });
+  await s.open();
+  s.hello({ ready: false });
+  s.hello({ ready: true });
+  assert.equal(small.length, 0);
+  assert.deepEqual(await s.screens(), SCREENS.map(({ id, title }) => ({ id, title })));
+  await assert.rejects(s.reopen({ screen: 7 }), /もうありません/);
+  assert.equal(bus.state.screenShare, false);
+
+  assert.deepEqual(await s.reopen({ screen: 0 }), { game: { exe: '', title: '右の画面(2560×1440)', screen: true } });
+  assert.equal(opened.at(-1).screen, 2);
+  assert.equal(opened.at(-1).title, undefined);
+  assert.equal(s.audio.pid, 10, '遊んでいるゲームの音は入れる');
+  windows.at(-1).pid = 77;
+  assert.deepEqual(s.hello({ ready: false }).game, { title: '右の画面(2560×1440)', screen: 0, auto: true });
+  assert.equal(bus.state.screenShare, true);
+  assert.equal(bus.state.layoutPick, null);
+  s.hello({ ready: true, micAsk: true });
+  assert.equal(small.length, 0, 'マイクを聞いているあいだは、隠さない');
+  s.hello({ ready: true });
+  s.hello({ ready: true });
+  assert.deepEqual(small, [77], '自分が映りこまないように、1回だけ最小化する');
+
+  head();
+  await s.startStream();
+  await s.reopen({});
+  assert.equal(opened.at(-1).screen, 2, '配信中に開き直しても、ゲームに変えない');
+  s.hello({ ready: false });
+  s.hello({ ready: true });
+  await s.reopen({ pid: 10 });
+  assert.equal(opened.at(-1).screen, undefined);
+  assert.equal(bus.state.screenShare, false);
+  s.hello({ ready: false });
+  s.hello({ ready: true });
+
+  await s.reopen({ screen: 1 });
+  s.hello({ ready: false });
+  s.hello({ ready: true });
+  s.stopStream();
+  assert.equal(bus.state.screenShare, false, '配信が終わったら、共有も終わる');
+  assert.equal(s.target, null);
+});
+
+test('画面の共有中にゲームを始めても、映すものは変えず、音だけ足す', async (t) => {
+  const { s, bus, opened, clock } = await setup(t, { timing: { followMs: 0 } });
+  bus.setState({ game: { current: null } });
+  await s.reopen({ screen: 1 });
+  s.hello({ ready: true });
+  assert.equal(s.audio ?? null, null);
+  bus.setState({ game: { current: { exe: 'StreetFighter6.exe', category: 'Street Fighter 6' } } });
+  clock.now += 100;
+  await s.followGame();
+  assert.equal(s.audio.pid, 10);
+  assert.equal(opened.length, 1);
+  assert.equal(s.target.screen, 1);
+});
+
+test('画面の一覧: メインを先に、ブラウザの番号と場所をつける', () => {
+  const at = (n, x, y, main = false) => ({ name: `\\\\.\\DISPLAY${n}`, main, x, y, width: 1920, height: 1080 });
+  assert.deepEqual(parseScreens(JSON.stringify([at(1, 1920, 0), at(2, 0, 0, true), at(3, -1920, 0)])), [
+    { id: 1, no: 1, title: 'メインの画面(1920×1080)' }, { id: 0, no: 2, title: '右の画面(1920×1080)' }, { id: 2, no: 3, title: '左の画面(1920×1080)' },
+  ]);
+  assert.deepEqual(parseScreens(JSON.stringify(at(1, 0, 0, true))), [{ id: 0, no: null, title: '画面全体(1920×1080)' }]);
+  assert.deepEqual(parseScreens(''), []);
+  assert.ok(browserArgs({ url: 'u', profile: 'p', screen: 2 }).includes('--auto-select-desktop-capture-source=2'));
+  assert.ok(!browserArgs({ url: 'u', profile: 'p', screen: null }).some((x) => x.includes('auto-select')));
+});
+
+test('音の時刻: 音が抜けたら、その分の無音を入れて元の位置に戻す。少しのぶれでは直さない', () => {
+  const pace = new SoundPace();
+  let sent = 0; // 圧縮に入れた長さ(サンプル)
+  const feed = (from, count, wobble = 0) => {
+    const fixes = [];
+    for (let i = 0; i < count; i++) {
+      const s = pace.step(from + i * 10000 + (i % 2 ? wobble : -wobble), 480);
+      if (s) fixes.push(s);
+      if (s >= 0) sent += s + 480;
+    }
+    return fixes;
+  };
+  assert.deepEqual(feed(0, 300, 20000), [], '20 ミリ秒のぶれ');
+  // 3 秒から 11 秒まで抜けた
+  const fixes = feed(11e6, 300);
+  assert.equal(fixes.length, 1);
+  assert.ok(Math.abs(fixes[0] - 8 * 48000) < 48 * 25, String(fixes[0]));
+  assert.ok(Math.abs(sent / 48000 - 14) < 0.03, `14 秒の所に、音も 14 秒分ある: ${sent / 48000}`);
+  // 音が余ったときは、あふれた分だけ入れない
+  const over = feed(13.5e6, 200);
+  assert.ok(over.every((x) => x === -1) && over.length > 30 && over.length < 60, String(over.length));
+  assert.ok(Math.abs(sent / 48000 - 15.5) < 0.1, String(sent / 48000));
 });

@@ -181,10 +181,10 @@ export function withoutFace(view) {
   return { ...view, horizontal: widen(view.horizontal) };
 }
 
-// いまの並びを決めるもの。手で選んだ並びは、選んだときのゲームのあいだだけ使う
-export function layoutWant({ layoutPick: p, game }) {
+// いまの並びを決めるもの。手で選んだ並びは、選んだときのゲームのあいだだけ使う。画面の共有中は、専用の並び
+export function layoutWant({ layoutPick: p, game, screenShare }) {
   const category = game?.current?.category;
-  return p && p.category === (category || '') ? { [p.kind]: p.id, category } : { category };
+  return p && p.category === (category || '') ? { [p.kind]: p.id, category } : screenShare ? { genre: 'screen', category } : { category };
 }
 
 export class Layouts {

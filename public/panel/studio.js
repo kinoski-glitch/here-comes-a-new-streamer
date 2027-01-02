@@ -22,7 +22,7 @@ function level(id, value, text) {
 function outRow(o) {
   // 終わった配信の結果。1つだけ失敗しても、ほかの所で送れていたことがわかるように、全部並べる
   if (!now.stream) return el('span', { text: o.state === 'failed' ? `× ${o.name}: 前の配信では送れませんでした(${o.error})` : `○ ${o.name}: 配信を終えました` });
-  const [mark, word] = OUT[o.state] || OUT.stopped;
+  const [mark, word] = o.state === 'live' && o.error ? ['▲', '送っています'] : OUT[o.state] || OUT.stopped;
   const text = `${mark} ${o.name}: ${word}${o.error ? `(${o.error})` : ''}${o.dropped ? ` / 回線が細く、${o.dropped} コマを捨てました` : ''}`;
   if (o.state !== 'failed') return el('span', { text });
   const again = el('button', { type: 'button', class: 'small', text: 'もう一度つなぐ', 'aria-label': `${o.name} に、もう一度つなぐ` });
@@ -37,6 +37,8 @@ function outRow(o) {
 function tellFailed(before, after) {
   for (const o of after.outs) {
     if (o.state === 'failed' && before && before.outs.find((x) => x.id === o.id)?.state !== 'failed') toast(`${o.name} に送れませんでした。「配信ソフト・送り先」の「送り先」を見てください`, 'error');
+    // つながっては切られるとき。くり返しても、知らせるのは1回
+    if (o.shaky && before && !before.outs.find((x) => x.id === o.id)?.shaky) toast(`${o.name}: ${o.error}`, 'error');
   }
 }
 
@@ -45,7 +47,7 @@ function readyText() {
   if (p?.error) return `▲ ${p.error}`;
   if (now.ready && p) return `● 準備ができました。${p.video ? `映しているもの: ${now.game?.title || '選んだ画面'}` : 'ゲームは映していません'}`;
   if (now.open && ['pick', 'press'].includes(p?.step)) return '▲ PC の「配信の画面」で止まっています。「映す画面を選ぶ」を押して、映すものを選んでください';
-  if (noGame) return '▲ 動いているゲームが見つかりませんでした。配信の画面で選ぶか、「映す窓を自分で選ぶ」を押してください';
+  if (noGame) return '▲ 動いているゲームが見つかりませんでした。配信の画面で選ぶか、「映すものを自分で選ぶ」を押してください';
   if (now.open) return '◇ 配信の画面で準備しています。マイクを使ってよいか聞かれたら「許可」を押してください';
   if (now.closed) return `○ 配信の画面が閉じられたので、${now.closed === 'stream' ? '配信を止めました' : '録画を止めて保存しました'}`;
   return '○ まだ開いていません';
@@ -63,7 +65,7 @@ function render() {
     level('stGame', 0, '—');
   } else {
     level('stMic', p.level.mic, store.state?.micMuted ? '○ OFF' : store.settings?.studio.micDevice === 'none' ? '○ 使わない設定です' : !p.mic ? '▲ 使えていません' : p.level.mic > 0.02 ? '● 聞こえています' : '話してみてください');
-    level('stGame', p.level.game, p.level.game > 0.002 ? '● 聞こえています' : now.sound ? '音を待っています' : '▲ ゲームの音が届いていません');
+    level('stGame', p.level.game, p.level.game > 0.002 ? '● 聞こえています' : now.sound ? '音を待っています' : now.game?.screen ? '○ 画面の音は入りません。ゲームをしていれば、ゲームの音だけ入ります' : '▲ ゲームの音が届いていません');
   }
 
   const set = (id, isOn, text) => {
@@ -143,7 +145,7 @@ function layoutPick() {
   const { layoutPick: p, game } = store.state || {};
   const group = (label, list) => el('optgroup', { label }, ...list.map(({ value, name }) => el('option', { value, text: name })));
   sel.replaceChildren(
-    el('option', { value: '', text: `自動(いま: ${game?.current?.name || 'ゲームなし'})` }),
+    el('option', { value: '', text: `自動(いま: ${store.state?.screenShare ? '画面の共有' : game?.current?.name || 'ゲームなし'})` }),
     group('ゲーム', layouts.games.filter((g) => g.id).map((g) => ({ value: `title/${g.id}`, name: g.name }))),
     group('ジャンル', layouts.genres.map((g) => ({ value: `genre/${g.id}`, name: g.name }))),
   );
@@ -184,7 +186,21 @@ async function pick() {
     box.hidden = true;
     return;
   }
-  const list = await api('/api/studio/windows');
+  const [list, screens] = await Promise.all([api('/api/studio/windows'), api('/api/studio/screens')]);
+  const shared = screens.map((s) => {
+    const b = el('button', { type: 'button', class: 'small', text: '共有する' });
+    b.addEventListener('click', async () => {
+      const live = now?.stream || now?.record;
+      if (!(await confirmBox(`「${s.title}」をまるごと映します。通知・メール・チャット・ストリームキーやパスワードなど、この画面に出たものは全部、見ている人に見えます。見せたくない窓は閉じるか、別の画面へ動かしてください。${live ? '切りかえるあいだ(数秒)、映像が止まります。' : ''}共有しますか?`, '共有する'))) return;
+      await act(b, async () => {
+        await api('/api/studio/screen', { id: s.id });
+        noGame = false;
+        render();
+      });
+      box.hidden = true;
+    });
+    return el('li', {}, el('span', { class: 'name', text: `画面の共有: ${s.title}` }), b);
+  });
   const rows = list.map((w) => {
     const b = el('button', { type: 'button', class: 'small', text: '映す' });
     b.addEventListener('click', async () => {
@@ -194,7 +210,7 @@ async function pick() {
     });
     return el('li', {}, el('span', { class: 'name', text: `${w.title}(${w.exe})` }), b);
   });
-  box.replaceChildren(...(rows.length ? rows : [el('li', { class: 'muted', text: '開いている窓がありません' })]));
+  box.replaceChildren(...shared, ...(rows.length ? rows : [el('li', { class: 'muted', text: '開いている窓がありません' })]));
   box.hidden = false;
 }
 

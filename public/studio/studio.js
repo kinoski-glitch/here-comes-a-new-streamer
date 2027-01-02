@@ -1,7 +1,7 @@
 // 配信の画面。ゲーム・カメラ・オーバーレイを重ね、自分のページを取りこんで圧縮し、このツールに渡す。
 // 送る・録画するのはこのツールの側(src/studio/studio.js)。
 import { Face } from './face.js';
-import { learnBase, Ways } from './encoder.js';
+import { learnBase, SoundPace, Ways } from './encoder.js';
 
 const $ = (s) => document.querySelector(s);
 const token = $('meta[name="hub-token"]').content;
@@ -418,29 +418,42 @@ async function readVideo(mine, q) {
   }
 }
 
+const MAX_SILENCE = 48000 * 60;
 async function readAudio(mine) {
   const delay = (view.audioDelayMs || 0) * 1000;
   const track = out.stream.getAudioTracks()[0].clone();
   (mine.tracks ??= []).push(track);
-  const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+  const reader = new MediaStreamTrackProcessor({ track, maxBufferSize: 500 }).readable.getReader(); // 5 秒分。画面が少し固まっても、音を捨てない
   const baseOf = learnBase(clock);
+  const pace = new SoundPace();
+  const encode = (planes, timestamp) => {
+    const data = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: planes.length / 2, numberOfChannels: 2, timestamp, data: planes });
+    mine.audio.encode(data);
+    data.close();
+  };
   while (job === mine) {
     const { value, done } = await reader.read();
     if (done) break;
     const learned = baseOf(value.timestamp);
     if (job === mine && learned !== null) {
-      const base = learned + delay;
+      const ts = Math.round(learned + delay + value.timestamp);
+      const silence = pace.step(ts, value.numberOfFrames);
+      if (silence > MAX_SILENCE) throw new Error('音が長く止まっていました'); // 圧縮をやり直して、時刻を合わせ直す
+      for (let left = silence; left > 0; left -= 48000) encode(new Float32Array(Math.min(left, 48000) * 2), ts);
+      if (silence < 0) {
+        value.close();
+        continue;
+      }
       const planes = new Float32Array(value.numberOfFrames * 2);
       for (const p of [0, 1]) value.copyTo(planes.subarray(value.numberOfFrames * p, value.numberOfFrames * (p + 1)), { planeIndex: Math.min(p, value.numberOfChannels - 1), format: 'f32-planar' });
-      const data = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: value.numberOfFrames, numberOfChannels: 2, timestamp: Math.round(base + value.timestamp), data: planes });
-      mine.audio.encode(data);
-      data.close();
+      encode(planes, ts);
     }
     value.close();
   }
 }
 
 // ---- 始める ----
+const SCREEN_TRY_MS = 11000;
 const setup = (title, text, ...buttons) => {
   $('#setupTitle').textContent = title;
   $('#setupText').textContent = text;
@@ -450,8 +463,16 @@ const pressed = (...ids) => new Promise((resolve) => {
   for (const id of ids) $(`#${id}`).onclick = () => resolve(id);
 });
 
-async function captureGame() {
-  const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60, width: { max: 1920 }, height: { max: 1080 }, cursor: 'never' }, audio: false });
+// auto: 選んでおいたものを、自動で映す
+async function captureGame(auto = false) {
+  const screen = view.game?.screen ?? null; // 画面の共有なら、その番号
+  const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60, width: { max: 1920 }, height: { max: 1080 }, ...(screen === null ? { cursor: 'never' } : { cursor: 'always', displaySurface: 'monitor' }) }, audio: false });
+  const label = s.getVideoTracks()[0].label;
+  if (auto && screen !== null && !label.startsWith(`screen:${screen}:`)) {
+    for (const t of s.getTracks()) t.stop(); // 選んでいない画面は、見せない
+    await new Promise((r) => setTimeout(r, 200));
+    throw new Error(`ちがう画面が選ばれました(${label.slice(0, 20)})`);
+  }
   gameStream = s;
   $('#game').srcObject = s;
   s.getVideoTracks()[0].addEventListener('ended', () => {
@@ -469,12 +490,16 @@ const why = (e) => {
   stepWhy = `${step}: ${e.name} ${e.message}`;
 };
 async function begin() {
-  if (view.game) {
+  if (view.game?.auto) {
     step = 'game';
-    await captureGame().catch(why); // 選んでおいた窓が見つからないことがある
+    // 選んでおいた窓が見つからないことがある。画面の番号は、同じ数字が題名に入った窓にも当たるので、何度か選び直す
+    const end = performance.now() + (view.game.screen === null ? 0 : SCREEN_TRY_MS);
+    do await captureGame(true).catch(why);
+    while (!gameStream && performance.now() < end);
   }
   while (!gameStream && !noGame) {
-    setup('何を映しますか?', '「映す画面を選ぶ」を押すと、開いている窓の一覧が出ます。ゲームの窓を選んで「共有」を押してください。', 'btnPick', 'btnNoGame');
+    if (view.game?.screen != null) setup('どの画面を映しますか?', '「映す画面を選ぶ」を押すと、画面の一覧が出ます。映したい画面を選んで「共有」を押してください。その画面に出るものは、通知もふくめて全部映ります。', 'btnPick');
+    else setup('何を映しますか?', '「映す画面を選ぶ」を押すと、開いている窓の一覧が出ます。ゲームの窓を選んで「共有」を押してください。', 'btnPick', 'btnNoGame');
     step = 'pick';
     beat();
     if ((await pressed('btnPick', 'btnNoGame')) === 'btnNoGame') noGame = true;

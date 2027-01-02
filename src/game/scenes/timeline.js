@@ -7,7 +7,7 @@ import { probeVideo, findPlace, readHealth, placeRect, pool, runFfmpeg } from '.
 import { attacks, findMatches, findRounds } from './find.js';
 import { differences, groupRounds, linkLog } from './group.js';
 import { BANDS, FRAME_BYTES } from '../mr/image.js';
-import { findTitles, kindsOf } from '../mr/title.js';
+import { findTitles, isNamed, kindsOf } from '../mr/title.js';
 import { FIRST_DRAWING, readMatchInputs } from './inputs.js';
 import { findActions } from './actions.js';
 import { readSigns } from './signs.js';
@@ -17,7 +17,7 @@ import { dayOf } from '../matches.js';
 import { createLogger } from '../../util/log.js';
 
 const log = createLogger('試合の一覧');
-export const VERSION = 9; // 作り方を変えたら増やす。前の一覧は、その録画を次に使うときに作り直す
+export const VERSION = 10; // 作り方を変えたら増やす。前の一覧は、その録画を次に使うときに作り直す
 const OLDEST = 3; // これより新しい一覧なら、作り直すまでは「共通パターン」で数える(録画を消していても、数えられるように)
 const ID = /^[\w-]{1,60}$/;
 const HEALTH_END = 0.5; // 進み具合のうち、体力の棒を読み終わる所
@@ -95,7 +95,7 @@ export function buildMatches(rows, rounds, marks) {
 }
 
 // 試合の種類。種類を残していなかったころの一覧は、MR の出る試合だけを集めていた。わからないもの(null)は、ランクマッチと同じに扱う
-export const isRanked = (match) => !['casual', 'battlehub', 'other'].includes(match.kind) && isHuman(match);
+export const isRanked = (match) => match.kind !== 'other' && !isNamed(match.kind) && isHuman(match);
 // 練習(CPU 戦・まねもん)ではない、人との対戦
 export const isHuman = (match) => !['cpu', 'manemon'].includes(match.kind);
 

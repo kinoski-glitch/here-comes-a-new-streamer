@@ -3,7 +3,8 @@ import net from 'node:net';
 import { amf, readAmf } from '../../src/studio/rtmp.js';
 
 export class FakeRtmp {
-  constructor({ key = 'good-key', silent = false } = {}) {
+  constructor({ key = 'good-key', silent = false, mute = null } = {}) {
+    this.mute = mute; // 返事をしなくなる所: 'hello'(つないだだけ)か 'key'(鍵を受け取ったあと)
     this.key = key;
     this.silent = silent; // 鍵がちがうとき、返事をせずに切る(YouTube)
     this.sessions = []; // つながりごとの { keys, media: [{ kind, ts, body }], meta, ended }
@@ -62,6 +63,7 @@ export class FakeRtmp {
         else if (name === 'deleteStream') one.ended = true;
         else if (name === 'publish') {
           one.keys.push(key);
+          if (this.mute === 'key') return;
           const ok = key === this.key;
           if (!ok && this.silent) return void socket.end();
           reply(20, amf('onStatus', 0, null, { level: ok ? 'status' : 'error', code: ok ? 'NetStream.Publish.Start' : 'NetStream.Publish.BadName', description: `${key} さん` }), stream);
@@ -72,6 +74,7 @@ export class FakeRtmp {
       buf = Buffer.concat([buf, d]);
       if (step === 0) {
         if (buf.length < 1537) return;
+        if (this.mute === 'hello') return;
         socket.write(Buffer.concat([Buffer.from([3]), Buffer.alloc(1536, 1), buf.subarray(1, 1537)]));
         buf = buf.subarray(1537);
         step = 1;

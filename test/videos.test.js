@@ -541,6 +541,38 @@ test('整理: 消す直前に、投稿した動画が今も YouTube にあるか
   site = await new FakeYouTube().start();
 });
 
+test('中身を見る: 一覧にあるものだけに、1本ずつの札を渡す。録画中のものと、期限切れの札では見られない', async () => {
+  const { shelf, scenes } = makeShelf();
+  const known = video('watch.mp4', MB);
+  const family = video('family-watch.mp4', MB);
+  shelf.onRecorded(known);
+  const { ticket } = await shelf.watch(rec(known));
+  assert.equal(shelf.watching(ticket), known);
+  assert.equal(shelf.watching('x'), null);
+  for (const f of [family, path.join(dir, 'data', 'secrets.json')]) for (const kind of ['recording', 'edit', 'scenes']) await assert.rejects(shelf.watch({ kind, id: f }));
+  shelf.recordingNow = () => known;
+  await assert.rejects(shelf.watch(rec(known)), /録画の途中/);
+  shelf.recordingNow = () => null;
+  shelf.tickets.get(ticket).until = Date.now() - 1;
+  assert.equal(shelf.watching(ticket), null);
+  const first = (await shelf.watch(rec(known))).ticket;
+  for (let i = 0; i < 20; i++) await shelf.watch(rec(known));
+  assert.equal(shelf.watching(first), null, '札は増え続けない');
+  const folder = path.join(dir, 'data', 'scenes', 'watch1');
+  fs.mkdirSync(folder, { recursive: true });
+  for (const n of ['s1', 's2', 'r1']) fs.writeFileSync(path.join(folder, `${n}.mp4`), n);
+  const s = (id, from, more) => ({ id, match: 1, round: 1, from, to: from + 5, before: 90, after: 40, ...more });
+  scenes.save({ id: 'watch1', name: '夜.mkv', startedAt: '2026-12-27T14:00:00.000Z', day: '2026-12-27', matches: { total: 1, lost: 1 }, scenes: [s('s2', 300, { match: 2 }), s('s1', 30), s('s3', 400)], rounds: [s('r1', 10)] });
+  const got = [];
+  for (const index of [0, 1, 2]) {
+    const w = await shelf.watch({ kind: 'scenes', id: 'watch1', index });
+    got.push([path.basename(shelf.watching(w.ticket)), w.count, w.label]);
+  }
+  assert.deepEqual(got, [['r1.mp4', 3, '1試合目・ラウンド1 全体'], ['s1.mp4', 3, '1試合目・ラウンド1 体力 90% → 40%'], ['s2.mp4', 3, '2試合目・ラウンド1 体力 90% → 40%']]);
+  await assert.rejects(shelf.watch({ kind: 'scenes', id: 'watch1', index: 3 }), /見られる/);
+  fs.rmSync(folder, { recursive: true });
+});
+
 test('整理: 場面の動画だけを1つにまとめて片づけ、画像・AI の答えは残す。失敗したら元に戻す', async () => {
   const { shelf, scenes, bin } = makeShelf();
   const folder = path.join(dir, 'data', 'scenes', 'run1');

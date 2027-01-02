@@ -332,6 +332,14 @@ button.busy::after {
 .ico.skip { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 5l9 7-9 7zM13 5l7 7-7 7z' fill='black'/%3E%3Cpath d='M20 5v14' stroke='black' stroke-width='2'/%3E%3C/svg%3E"); }
 
 /* ---- 配信 ---- */
+.onair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.golive .onair { margin-bottom: 10px; }
+.onair[hidden] { display: none; }
+.onair button { min-height: 44px; font-weight: 800; }
+.onair button.stop { border: 2.5px solid var(--bad); background: #3a0f17; }
+.start-box h2 { margin: 0 0 10px; font-size: 18px; }
+.start-titles { margin: 8px 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.start-titles li { margin: 4px 0; }
 .golive .game-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .titles { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 10px 0 14px; font-size: 14px; }
 .titles dt { margin: 0; }
@@ -380,6 +388,7 @@ button.busy::after {
 .mr-row .wl .ranked { color: #ff7f7a; }
 .mr-row .wl .casual { color: #f2cf5b; }
 .mr-row .wl .hub { color: #82b1ff; }
+.mr-row .wl .room { color: #cf9bff; }
 .mr-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
 .mr-buttons .win { border: 2px solid var(--good); }
 .mr-buttons .win::before { content: "○ "; }
@@ -712,7 +721,11 @@ td button, .chip { white-space: nowrap; }
 .cut-name { margin: 4px 0; overflow-wrap: anywhere; }
 .cut-check img { display: block; width: 100%; max-width: 960px; height: auto; margin-top: 8px; border-radius: 6px; }
 .shelf-item .btn-row { margin: 4px 0; }
-.shelf-keep { display: flex; align-items: center; gap: 10px; padding: 2px 0 4px 32px; }
+#watchDialog { width: min(1100px, calc(100% - 24px)); max-width: none; }
+#watchDialog h2 { overflow-wrap: anywhere; }
+#watchDialog video { display: block; width: 100%; max-height: calc(100vh - 260px); min-height: 160px; background: #000; object-fit: contain; }
+#watchDialog .dialog-buttons { flex-wrap: wrap; }
+.shelf-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 2px 0 4px 32px; }
 .keep-tag { padding: 2px 10px; border: 1.5px solid var(--accent); border-radius: 6px; font-size: 13px; }
 
 /* ---- スマホで高さを減らす(ほかの決まりより後に書く) ---- */
@@ -852,3 +865,5 @@ td button, .chip { white-space: nowrap; }
   .road .now .pin { animation: pin 2.4s ease-in-out infinite; }
   @keyframes pin { 50% { box-shadow: 0 0 0 9px rgba(255, 95, 125, 0.06); } }
 }
+
+#stWindows button { white-space: nowrap; flex: none; }

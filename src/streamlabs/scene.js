@@ -227,13 +227,20 @@ export class SceneBuilder {
 
   // 名前と並びを渡して、シーンを1つ足す(試し用のシーン)
   addScene(name, layout) {
+    return this.addScenes([[name, layout]]);
+  }
+
+  // いくつかをまとめて足す。途中で失敗したら、全部を取りやめる。画面に出すのは、最後のもの
+  addScenes(todo) {
     return this.exclusive(async () => {
       const scenes = await this.call('ScenesService', 'getScenes');
-      if (scenes.some((s) => s.name === name)) throw new Error(`「${name}」というシーンが、もうあります`);
-      const { made, backup, missing } = await this.make([[name, layout]]);
-      await this.call('ScenesService', 'makeSceneActive', made[name]);
-      log.info(`Streamlabs にシーン「${name}」を作りました`);
-      return { made: [name], backup, missing, unseen: [] };
+      const have = todo.find(([name]) => scenes.some((s) => s.name === name));
+      if (have) throw new Error(`「${have[0]}」というシーンが、もうあります`);
+      const { made, backup, missing } = await this.make(todo);
+      const names = todo.map(([name]) => name);
+      await this.call('ScenesService', 'makeSceneActive', made[names.at(-1)]);
+      log.info(`Streamlabs にシーン${names.map((n) => `「${n}」`).join('と')}を作りました`);
+      return { made: names, backup, missing, unseen: [] };
     });
   }
 
@@ -314,7 +321,7 @@ export class SceneBuilder {
         continue;
       }
       if (!src) {
-        const [type, settings] = item.game || item.capture ? ['game_capture', item.capture || GAME_CAPTURE] : ['browser_source', browserSettings(item, this.port)];
+        const [type, settings] = item.monitor ? ['monitor_capture', item.monitor] : item.game || item.capture ? ['game_capture', item.capture || GAME_CAPTURE] : ['browser_source', browserSettings(item, this.port)];
         src = await this.call('SourcesService', 'createSource', sourceName(item), type, settings);
         const { sourceId: id } = src;
         undo.push(() => this.call('SourcesService', 'removeSource', id));

@@ -1,5 +1,6 @@
-// 場面とラウンド全体を、動画と小さな画像にする。場面は、見る動画と AI に送る動画が同じもの。
+// 場面とラウンド全体を、動画と小さな画像にする。音は録画のまま入れ、AI に送るときだけ外す。
 // ラウンド全体は見るだけなので、録画の大きさのまま、なめらかに残す。
+import fs from 'node:fs';
 import { runFfmpeg, placeRect } from './health.js';
 
 // 対戦している2人の名前が出る所(ゲームを 1440×810 にそろえたとき)。黒くぬる
@@ -33,8 +34,19 @@ export async function makeClip(ffmpegPath, { file, place, info, scene, video, im
   const length = (scene.to - scene.from).toFixed(1);
   await runFfmpeg(ffmpegPath, [
     '-ss', String(scene.from), '-t', length, '-i', file,
-    '-map', '0:v:0', '-an', '-sn', '-dn', '-map_metadata', '-1', '-vf', clipFilter(place, info, { whole }),
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', whole ? '23' : '25', '-pix_fmt', 'yuv420p', '-threads', '4', '-movflags', '+faststart', video,
+    '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn', '-map_metadata', '-1', '-vf', clipFilter(place, info, { whole }),
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', whole ? '23' : '25', '-pix_fmt', 'yuv420p', '-threads', '4', '-c:a', 'aac', '-b:a', '160k', '-ac', '2', '-movflags', '+faststart', video,
   ], { signal });
   await runFfmpeg(ffmpegPath, ['-ss', String(whole ? length / 2 : Math.min(scene.hitAt, length - 0.2)), '-i', video, '-frames:v', '1', '-vf', whole ? 'scale=1280:-2' : 'scale=480:-2', '-q:v', '5', image], { signal });
+}
+
+// AI に送る分: 音(自分や通話の相手の声)を外した動画の中身。映像は圧縮し直さない
+export async function silentVideo(ffmpegPath, video) {
+  const out = video.replace(/\.mp4$/, '') + '-silent.mp4';
+  try {
+    await runFfmpeg(ffmpegPath, ['-i', video, '-map', '0:v:0', '-c', 'copy', '-an', '-map_metadata', '-1', '-movflags', '+faststart', out]);
+    return fs.readFileSync(out);
+  } finally {
+    fs.rmSync(out, { force: true });
+  }
 }

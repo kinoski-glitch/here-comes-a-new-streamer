@@ -88,11 +88,18 @@ export class ObsSceneBuilder {
 
   // 名前と並びを渡して、シーンを1つ足す(試し用のシーン)
   addScene(name, layout) {
+    return this.addScenes([[name, layout]]);
+  }
+
+  // いくつかをまとめて足す。途中で失敗したら、全部を取りやめる。画面に出すのは、最後のもの
+  addScenes(todo) {
     return this.exclusive(async () => {
-      if ((await this.sceneNames()).includes(name)) throw new Error(`「${name}」というシーンが、もうあります`);
-      const { made, backup, missing } = await this.make([[name, layout]]);
-      await this.obs.call('SetCurrentProgramScene', { sceneName: name });
-      log.info(`OBS にシーン「${name}」を作りました`);
+      const names = await this.sceneNames();
+      const have = todo.find(([name]) => names.includes(name));
+      if (have) throw new Error(`「${have[0]}」というシーンが、もうあります`);
+      const { made, backup, missing } = await this.make(todo);
+      await this.obs.call('SetCurrentProgramScene', { sceneName: made.at(-1) });
+      log.info(`OBS にシーン${made.map((n) => `「${n}」`).join('と')}を作りました`);
       return { made, backup, missing, unseen: [] };
     });
   }
@@ -151,7 +158,7 @@ export class ObsSceneBuilder {
       if (have.has(name)) {
         ({ sceneItemId } = await this.obs.call('CreateSceneItem', { sceneName, sourceName: name }));
       } else {
-        const make = item.game || item.capture ? ['game_capture', item.capture || GAME_CAPTURE] : item.page ? ['browser_source', browserSettings(item, this.port)] : null;
+        const make = item.monitor ? ['monitor_capture', item.monitor] : item.game || item.capture ? ['game_capture', item.capture || GAME_CAPTURE] : item.page ? ['browser_source', browserSettings(item, this.port)] : null;
         if (!make) {
           missing.push(item.what);
           continue;

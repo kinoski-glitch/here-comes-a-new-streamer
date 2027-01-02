@@ -109,7 +109,7 @@
           <p><strong data-record="ゲームを起動してから、録画の画面を開く">ゲームを起動してから、配信の画面を開く</strong></p>
           <div class="wrap-buttons">
             <button class="primary" id="btnStudioOpen" type="button">配信の画面を開く</button>
-            <button id="btnStudioPick" class="small" type="button">映す窓を自分で選ぶ</button>
+            <button id="btnStudioPick" class="small" type="button">映すものを自分で選ぶ(画面の共有も)</button>
           </div>
           <ul class="toggle-list" id="stWindows" hidden></ul>
           <p class="hint" id="stReady" role="status"></p>
@@ -137,6 +137,10 @@
 
     <div class="card golive" data-page="main">
       <h2 data-record="ゲームと録画のようす">配信</h2>
+      <div class="onair" id="onair" data-software="streamlabs obs" data-use="stream record">
+        <button id="btnRecord" type="button" disabled>● 録画を始める</button>
+        <button id="btnStream" type="button" disabled>▶ 配信を始める</button>
+      </div>
       <label class="field" data-use="stream">
         <span>配信タイトル(各サイトの決まりで前後に文字が付きます)</span>
         <input autocomplete="off" id="streamTitle" data-set="stream.title" maxlength="120" placeholder="ランクマッチ">
@@ -146,16 +150,18 @@
         <button class="small" id="btnDetectGame" type="button">調べ直す</button>
       </div>
       <dl class="titles" id="titlePreview" data-use="stream" aria-live="polite"></dl>
-      <p class="tip hint" data-software="streamlabs" data-use="stream">Streamlabs の「ライブ配信を開始する」の画面に、このタイトルを貼りつけてください。</p>
-      <p class="tip hint" data-software="obs" data-use="stream" hidden>Twitch の配信タイトルに、このタイトルを貼りつけてください(OBS の「ドック」→「配信情報」か、Twitch の画面で変えられます)。</p>
+      <p class="btn-row" data-software="streamlabs obs" data-use="stream"><button type="button" class="small" id="btnTitleSend" disabled>このタイトルを入れる</button></p>
+      <p class="tip hint" data-software="streamlabs" data-use="stream">上の「配信を始める」を押すと、タイトルを確かめてから、Twitch や X に入れて始めます。Streamlabs の画面で始めるときは、先に「このタイトルを入れる」を押してください。</p>
+      <p class="tip hint" data-software="obs" data-use="stream" hidden>上の「配信を始める」を押すと、タイトルを確かめてから、Twitch に入れて始めます(OBS の送り先が Twitch のとき)。OBS の画面で始めるときは、先に「このタイトルを入れる」を押してください。</p>
       <p class="tip hint" data-software="studio" data-use="stream" hidden>「配信を始める」を押すと、このタイトルとゲーム名を Twitch に自動で入れます(Twitch にログインしているとき)。</p>
       <h3>今の状態</h3>
       <p data-use="stream"><span id="streamState" class="state-text off"></span></p>
       <p><span id="recState" class="state-text off"></span></p>
       <p data-use="stream" class="viewer-line" id="viewersNow"></p>
+      <p class="hint warn-text" id="ytHidden" role="alert" hidden>▲ YouTube では、まだ公開されていません(映像は送っています)。YouTube の画面に「ライブ配信を開始」が出ていたら、押してください。出ていなければ、画面を開いたまま1分ほど待ってください。YouTube だけ、自動でつなぎ直します。 <a class="button small" href="https://www.youtube.com/livestreaming" target="_blank" rel="noopener noreferrer">YouTube の画面を開く</a></p>
       <p class="hint warn-text" id="noRecording" role="alert" hidden>配信していますが、録画していません。<span data-software-name>Streamlabs</span> で録画を始めてください。録画がないと、配信後の分析ができません。</p>
-      <p class="hint" data-software="streamlabs obs" data-use="record" hidden>録画の開始と終了は <span data-software-name>Streamlabs</span> の画面でします。終わると、このツールが自動で気づいて、録画の場所を覚えます。</p>
-      <p class="tip hint" data-software="streamlabs obs" data-use="stream">配信の開始と終了は <span data-software-name>Streamlabs</span> の画面でします。始まると、このツールが自動で気づいて記録を始めます。</p>
+      <p class="hint" data-software="streamlabs obs" data-use="record" hidden>録画は <span data-software-name>Streamlabs</span> の画面でも始められます。終わると、このツールが自動で気づいて、録画の場所を覚えます。</p>
+      <p class="tip hint" data-software="streamlabs obs" data-use="stream">配信は <span data-software-name>Streamlabs</span> の画面でも始められます。始まると、このツールが自動で気づいて記録を始めます。</p>
     </div>
 
     <div class="card quick" data-page="main" data-first>
@@ -214,7 +220,7 @@
       </div>
       <details>
         <summary>ランクマッチ以外の勝敗を直す</summary>
-        <label class="field inline"><span>直す種類</span><select id="mrKind"><option value="casual">カジュアル</option><option value="hub">バトルハブ</option><option value="other">ほか(カスタムルームなど)</option></select></label>
+        <label class="field inline"><span>直す種類</span><select id="mrKind"><option value="casual">カジュアル</option><option value="hub">バトルハブ</option><option value="room">カスタムルーム</option><option value="other">ほか(種類がわからないもの)</option></select></label>
         <div class="mr-buttons">
           <button type="button" class="win" data-mr-other="*-win">勝ち +1</button>
           <button type="button" class="lose" data-mr-other="*-lose">負け +1</button>
@@ -282,6 +288,7 @@
       </details>
       <label class="check"><input type="checkbox" data-set="studio.toYoutube"> YouTube(鍵を貼るだけ)</label>
       <p class="out-state" data-out="youtube" role="status" hidden></p>
+      <label class="check"><input type="checkbox" data-set="studio.openYoutube"> 配信を始めるときに、YouTube の画面を自動で開く(開かないと公開されないため。画面ができるまで、YouTube だけ少し待って送ります)</label>
       <details class="part">
         <summary>YouTube の鍵を入れる</summary>
         <p><a href="https://www.youtube.com/livestreaming" target="_blank" rel="noopener noreferrer">YouTube のライブ配信の画面を開く</a>と、「ストリームキー」とコピーのボタンがあります。</p>
@@ -295,6 +302,7 @@
       </details>
       <label class="check"><input type="checkbox" data-set="studio.toSecond"> もう1つの送り先(X など)</label>
       <p class="out-state" data-out="second" role="status" hidden></p>
+      <label class="check"><input type="checkbox" data-set="studio.openX"> 送り先が X なら、配信を始めるときに X のライブスタジオを自動で開く(始めるボタンは、自分で押します)</label>
       <details class="part">
         <summary>もう1つの送り先の設定</summary>
         <label class="field"><span>名前</span><input autocomplete="off" data-set="studio.secondName" maxlength="20"></label>
@@ -514,6 +522,28 @@
           <div id="layoutLook"></div>
         </div>
       </div>
+    </div>
+
+    <div class="card wide" data-page="layout" id="exportCard">
+      <h2>Streamlabs・OBS にシーンとして書き出す</h2>
+      <p>選んだ並びを、配信ソフトに新しいシーンとして作ります。今あるシーンは変えません。かんたん配信を使っているままで作れます。</p>
+      <p class="tip hint">書き出す先のソフトを起動してから押します。配信中・録画中は作れません。もう作ってあるときは、今の並びに合わせ直します。</p>
+      <p class="tip hint">チャットや時計は、このツールを起動しているあいだだけ出ます。並びを直して保存したら、もう一度押してください。</p>
+      <div class="layout-top">
+        <label class="field"><span>書き出す並び</span><select id="exportLayout"></select></label>
+        <label class="field"><span>書き出す先</span><select id="exportTo"><option value="streamlabs">Streamlabs</option><option value="obs">OBS(横だけ)</option></select></label>
+        <label class="field"><span>アバターのソフト</span>
+          <select data-set="launch.avatar">
+            <option value="vseeface">VSeeFace</option>
+            <option value="vts">VTube Studio(Live2D)</option>
+            <option value="silhouette">使わない(NO IMAGE のシルエットを出す)</option>
+            <option value="none">VSeeFace(自分で起動する)</option>
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="exportAfk"> この並びの離席中のシーンも作る</label>
+      <div class="wrap-buttons"><button type="button" id="btnExport" class="primary">シーンを作る・合わせ直す</button></div>
+      <div id="exportResult" role="status"></div>
     </div>
 
     <div class="card wide" data-page="urls">
@@ -798,7 +828,7 @@
       <p class="tip hint">録画から PC が数えた事実だけで、勝ったときと負けたときをくらべます。AI は使いません。録画を増やすには、<a href="#analysis/main">録画を分析する</a> の「試合を読むだけ」を押します。</p>
       <div class="two-col">
         <label class="field"><span>数える範囲</span><select id="patternSelect"></select></label>
-        <label class="field"><span>試合の種類</span><select id="patternKind"><option value="ranked">ランクマッチだけ</option><option value="human">対人戦のみ(ランクマッチも、それ以外も)</option><option value="other">ランクマッチ以外の対人戦</option><option value="casual">カジュアルだけ</option><option value="battlehub">バトルハブだけ(人が相手)</option><option value="practice">練習だけ(CPU 戦・まねもん)</option><option value="all">全部(練習も)</option></select></label>
+        <label class="field"><span>試合の種類</span><select id="patternKind"><option value="ranked">ランクマッチだけ</option><option value="human">対人戦のみ(ランクマッチも、それ以外も)</option><option value="other">ランクマッチ以外の対人戦</option><option value="casual">カジュアルだけ</option><option value="battlehub">バトルハブだけ(人が相手)</option><option value="room">カスタムルームだけ</option><option value="practice">練習だけ(CPU 戦・まねもん)</option><option value="all">全部(練習も)</option></select></label>
         <label class="field"><span>分け方</span><select id="patternBy"><option value="match">勝った試合と負けた試合</option><option value="round">取ったラウンドと落としたラウンド</option></select></label>
       </div>
       <p id="patternNote" class="muted"></p>
@@ -993,7 +1023,7 @@
 
     <div class="card wide" data-page="shelf">
       <h2>動画の片づけ</h2>
-      <p class="tip hint">選んだものだけを、Windows のごみ箱に入れます。自動では消しません。試合の記録や分析の結果は残ります。このツールと関係のない動画は、ここには出ません。<br>録画は、読み取りを直したあとの答え合わせや、新しい項目の数え直しに使います。取っておきたいものには「残す」の印を付けてください。印があるあいだは選べません。</p>
+      <p class="tip hint">「▶ 中身を見る」で、消す前に確かめられます。選んだものだけを、Windows のごみ箱に入れます。自動では消しません。試合の記録や分析の結果は残ります。このツールと関係のない動画は、ここには出ません。<br>録画は、読み取りを直したあとの答え合わせや、新しい項目の数え直しに使います。取っておきたいものには「残す」の印を付けてください。印があるあいだは選べません。</p>
       <details class="part" name="shelf" open><summary>録画</summary><ul id="shelfRecordings" class="shelf"></ul></details>
       <details class="part" name="shelf"><summary>待ち時間を切った動画</summary><ul id="shelfEdits" class="shelf"></ul></details>
       <details class="part" name="shelf"><summary>負けた場面の動画</summary><ul id="shelfScenes" class="shelf"></ul></details>
@@ -1331,6 +1361,15 @@
     </div>
   </form>
 </dialog>
+<dialog id="watchDialog" aria-labelledby="watchTitle">
+  <h2 id="watchTitle"></h2>
+  <p id="watchPart" class="watch-part" aria-live="polite" hidden></p>
+  <video id="watchVideo" controls playsinline></video>
+  <p id="watchError" class="state-text error" role="alert" hidden></p>
+  <p id="watchMuted" class="hint" hidden>配信中・録画中なので、音を消して始めました。音を出すと、配信に乗ることがあります。</p>
+  <form method="dialog" class="dialog-buttons"><button type="button" id="btnWatchPrev">◀ 前の場面</button> <button type="button" id="btnWatchNext">次の場面 ▶</button> <button type="submit" class="primary">閉じる</button></form>
+</dialog>
+
 <dialog id="qrDialog" aria-labelledby="qrTitle">
   <h2 id="qrTitle"></h2>
   <div id="qrBox" class="qr-box"></div>
